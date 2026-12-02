@@ -1,0 +1,339 @@
+import { useEffect, useState, useCallback } from 'react';
+import { UserPlus, Search, Star, Pencil, Plus } from 'lucide-react';
+import { api } from '../api.js';
+import { Badge, Button, Card, Field, Modal, cx, inputCls, inr, pct, qty, useAction } from '../ui.jsx';
+import { CatalogueEditor } from '../vendor/VendorApp.jsx';
+
+function useLoad(path, key) {
+  const [data, setData] = useState(null);
+  const reload = useCallback(() => api(path).then((r) => setData(key ? r[key] : r), () => setData([])), [path, key]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return [data, reload];
+}
+
+// ---------------------------------------------------------------- Suppliers
+export function Vendors({ isAdmin }) {
+  const [vendors, reload] = useLoad('/staff/vendors', 'vendors');
+  const [cfg] = useLoad('/admin/settings');
+  const cities = (cfg?.settings?.cities || []).map((c) => c.name);
+  const [q, setQ] = useState('');
+  const [modal, setModal] = useState(null);
+  if (!vendors) return <div className="py-10 text-center text-sm text-slate-500">Loading…</div>;
+  const shown = vendors.filter((v) => !q || `${v.name} ${v.email} ${v.phone}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg font-extrabold">Suppliers ({vendors.length})</h1>
+        <div className="flex gap-2">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
+            <input className={inputCls + ' pl-10'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <Button onClick={() => setModal({ type: 'new' })}>
+            <UserPlus className="size-4" /> Onboard
+          </Button>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {shown.map((v) => (
+          <Card key={v.id} className={cx('p-4', v.active === false && 'opacity-60')}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate font-bold">{v.name}</div>
+                <div className="truncate text-xs text-slate-500">{v.email}</div>
+                <div className="text-xs text-slate-500">{v.phone || 'no phone'}</div>
+              </div>
+              <div className="text-right">
+                <div className="inline-flex items-center gap-1 font-bold">
+                  <Star className="size-4 fill-amber-400 text-amber-400" /> {v.composite_rating}
+                </div>
+                {v.active === false && <Badge>Inactive</Badge>}
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1 text-center text-xs">
+              {[
+                ['Quality', v.ratings.quality],
+                ['Price', v.ratings.price],
+                ['Fill rate', v.ratings.fill_rate],
+                ['Delivery', v.ratings.delivery_time],
+              ].map(([l, n]) => (
+                <div key={l} className="rounded bg-slate-50 p-1">
+                  <div className="text-slate-500">{l}</div>
+                  <div className="font-bold">{n}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 text-xs text-slate-600">
+              {v.stats.orders} orders · awarded {qty(v.stats.awarded_qty)} · commitment kept <b>{pct(v.stats.commitment_kept_pct)}</b> · {v.stats.release_events} release(s)
+            </div>
+            <div className="mt-1 text-xs text-slate-600">
+              {v.supplied_skus.length} SKUs in catalogue · {v.cities?.length ? v.cities.join(', ') : 'all cities'}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'catalog', v })}>
+                Catalogue
+              </Button>
+              {isAdmin && (
+                <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'ratings', v })}>
+                  Ratings
+                </Button>
+              )}
+              <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'edit', v })}>
+                <Pencil className="size-3.5" /> Edit
+              </Button>
+              {v.phone && (
+                <a className="inline-flex h-8 items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-800" href={`https://wa.me/${v.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+                  WhatsApp
+                </a>
+              )}
+            </div>
+          </Card>
+        ))}
+      </div>
+      {modal?.type === 'new' && <VendorForm cities={cities} onClose={() => setModal(null)} onDone={reload} />}
+      {modal?.type === 'edit' && <VendorForm cities={cities} v={modal.v} onClose={() => setModal(null)} onDone={reload} />}
+      {modal?.type === 'catalog' && <CatalogModal v={modal.v} onClose={() => setModal(null)} onDone={reload} />}
+      {modal?.type === 'ratings' && <RatingsModal v={modal.v} onClose={() => setModal(null)} onDone={reload} />}
+    </div>
+  );
+}
+
+function VendorForm({ v, cities = [], onClose, onDone }) {
+  const [busy, run] = useAction();
+  const [f, setF] = useState({ name: v?.name || '', email: v?.email || '', phone: v?.phone || '', active: v?.active !== false, cities: v?.cities || [] });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  return (
+    <Modal title={v ? `Edit ${v.name}` : 'Onboard supplier'} onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await run('s', () => (v ? api(`/staff/vendors/${v.id}`, { method: 'PATCH', body: { name: f.name, phone: f.phone, active: f.active, cities: f.cities } }) : api('/staff/vendors', { method: 'POST', body: f })), v ? 'Saved' : 'Supplier onboarded — they can now log in with this email');
+          if (r) {
+            onDone();
+            onClose();
+          }
+        }}
+      >
+        <Field label="Supplier name">
+          <input className={inputCls} required value={f.name} onChange={set('name')} />
+        </Field>
+        <Field label="Login email" hint={v ? 'Email cannot be changed (it is the login).' : 'The supplier receives a login code at this address.'}>
+          <input className={inputCls} type="email" required disabled={Boolean(v)} value={f.email} onChange={set('email')} />
+        </Field>
+        <Field label="Phone (WhatsApp)">
+          <input className={inputCls} type="tel" value={f.phone} onChange={set('phone')} placeholder="+91…" />
+        </Field>
+        {cities.length > 1 && (
+          <div>
+            <div className="mb-1 text-xs font-semibold text-slate-600">Supplies cities (none ticked = all cities)</div>
+            <div className="flex flex-wrap gap-3">
+              {cities.map((c) => (
+                <label key={c} className="flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-brand-600"
+                    checked={f.cities.includes(c)}
+                    onChange={(e) => setF({ ...f, cities: e.target.checked ? [...f.cities, c] : f.cities.filter((x) => x !== c) })}
+                  />
+                  {c}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        {v && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-brand-600" checked={f.active} onChange={set('active')} /> Active (inactive suppliers cannot log in or quote)
+          </label>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy === 's'}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function CatalogModal({ v, onClose, onDone }) {
+  const [busy, run] = useAction();
+  return (
+    <Modal title={`Catalogue · ${v.name}`} onClose={onClose} wide>
+      <CatalogueEditor
+        selected={v.supplied_skus}
+        saving={busy === 'c'}
+        onSave={async (list) => {
+          const r = await run('c', () => api(`/staff/vendors/${v.id}/catalog`, { method: 'PUT', body: { supplied_skus: list } }), 'Catalogue saved');
+          if (r) {
+            onDone();
+            onClose();
+          }
+        }}
+      />
+    </Modal>
+  );
+}
+
+function RatingsModal({ v, onClose, onDone }) {
+  const [busy, run] = useAction();
+  const [r, setR] = useState({ ...v.ratings });
+  const labels = { quality: 'Quality', price: 'Price competitiveness', fill_rate: 'Fill rate', delivery_time: 'Delivery time' };
+  return (
+    <Modal title={`Ratings · ${v.name}`} onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const ok = await run('r', () => api(`/staff/vendors/${v.id}/ratings`, { method: 'PUT', body: r }), 'Ratings saved');
+          if (ok) {
+            onDone();
+            onClose();
+          }
+        }}
+      >
+        {Object.entries(labels).map(([k, l]) => (
+          <Field key={k} label={`${l} (1–5)`}>
+            <input className={inputCls} type="number" min="1" max="5" step="0.1" required value={r[k]} onChange={(e) => setR({ ...r, [k]: e.target.value })} />
+          </Field>
+        ))}
+        <p className="text-xs text-slate-500">
+          Used only to break ties between equal rates. Objective record: commitment kept {pct(v.stats.commitment_kept_pct)} over {v.stats.orders} orders.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy === 'r'}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- SKU master
+export function SkuMaster({ isAdmin }) {
+  const [skus, reload] = useLoad('/sku-master');
+  const [edit, setEdit] = useState(null);
+  const [q, setQ] = useState('');
+  if (!skus) return <div className="py-10 text-center text-sm text-slate-500">Loading…</div>;
+  const shown = skus.filter((s) => !q || `${s.sku_code} ${s.item_name} ${s.category}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg font-extrabold">SKU master ({skus.length})</h1>
+        <div className="flex gap-2">
+          <input className={inputCls + ' sm:w-64'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          {isAdmin && (
+            <Button onClick={() => setEdit({})}>
+              <Plus className="size-4" /> Add SKU
+            </Button>
+          )}
+        </div>
+      </div>
+      {!isAdmin && <p className="text-sm text-slate-500">Only admins can edit the SKU master.</p>}
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
+            <tr>
+              <th className="p-2">SKU</th>
+              <th>Item</th>
+              <th>Category</th>
+              <th>Unit</th>
+              <th className="text-right">Benchmark</th>
+              <th className="pl-3">Spec</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {shown.map((s) => (
+              <tr key={s.sku_code} className={cx(s.active === false && 'text-slate-400')}>
+                <td className="p-2 font-mono text-xs">{s.sku_code}</td>
+                <td className="font-semibold">
+                  {s.item_name} {s.active === false && <Badge>inactive</Badge>}
+                </td>
+                <td>{s.category}</td>
+                <td>{s.unit}</td>
+                <td className="tnum text-right">{inr(s.benchmark_rate)}</td>
+                <td className="max-w-xs truncate pl-3 text-xs">{s.mandi_spec}</td>
+                <td className="pr-2 text-right">
+                  {isAdmin && (
+                    <Button size="sm" variant="ghost" onClick={() => setEdit(s)}>
+                      <Pencil className="size-3.5" />
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+      {edit && <SkuForm s={edit} onClose={() => setEdit(null)} onDone={reload} />}
+    </div>
+  );
+}
+
+function SkuForm({ s, onClose, onDone }) {
+  const [busy, run] = useAction();
+  const [f, setF] = useState({ sku_code: s.sku_code || '', item_name: s.item_name || '', category: s.category || 'Vegetables', unit: s.unit || 'kg', benchmark_rate: s.benchmark_rate ?? '', mandi_spec: s.mandi_spec || '', active: s.active !== false });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  return (
+    <Modal title={s.sku_code ? `Edit ${s.sku_code}` : 'Add SKU'} onClose={onClose}>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await run('s', () => api('/admin/sku-master', { method: 'POST', body: f }), 'SKU saved');
+          if (r) {
+            onDone();
+            onClose();
+          }
+        }}
+      >
+        <Field label="SKU code">
+          <input className={inputCls} required disabled={Boolean(s.sku_code)} value={f.sku_code} onChange={set('sku_code')} />
+        </Field>
+        <Field label="Item name">
+          <input className={inputCls} required value={f.item_name} onChange={set('item_name')} />
+        </Field>
+        <Field label="Category">
+          <input className={inputCls} value={f.category} onChange={set('category')} list="cats" />
+          <datalist id="cats">
+            <option>Vegetables</option>
+            <option>Fruits</option>
+            <option>Exotics</option>
+            <option>Herbs</option>
+          </datalist>
+        </Field>
+        <Field label="Unit">
+          <input className={inputCls} value={f.unit} onChange={set('unit')} />
+        </Field>
+        <Field label="Benchmark rate (₹)">
+          <input className={inputCls} type="number" step="0.01" min="0" value={f.benchmark_rate} onChange={set('benchmark_rate')} />
+        </Field>
+        <Field label="Mandi spec">
+          <input className={inputCls} value={f.mandi_spec} onChange={set('mandi_spec')} />
+        </Field>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" className="size-4 accent-brand-600" checked={f.active} onChange={set('active')} /> Active
+        </label>
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy === 's'}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

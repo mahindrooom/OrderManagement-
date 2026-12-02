@@ -1,0 +1,175 @@
+// Persistence layer. Two interchangeable backends behind one small interface:
+//   - JsonStore:  local file, atomic writes (dev / single laptop)
+//   - MongoStore: MongoDB Atlas (required in production; Render's disk is wiped on redeploy)
+//
+// Every collection is cached in memory for fast reads (pilot scale: one DC, tens of
+// vendors, ~100 SKUs). Every write is awaited before the API answers, so an action the
+// user saw succeed is on disk / in Mongo. The audit trail is append-only and never trimmed.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+export const COLLECTIONS = ['users', 'vendors', 'skus', 'indents', 'subscriptions', 'otps', 'meta'];
+const AUDIT_CACHE = 500;
+
+class BaseStore {
+  constructor() {
+    this.cache = Object.fromEntries(COLLECTIONS.map((c) => [c, new Map()]));
+    this.recentAudit = [];
+    this.auditSeq = 0;
+  }
+  all(col) {
+    return [...this.cache[col].values()];
+  }
+  get(col, id) {
+    return this.cache[col].get(id) ?? null;
+  }
+  find(col, pred) {
+    for (const d of this.cache[col].values()) if (pred(d)) return d;
+    return null;
+  }
+  async put(col, doc) {
+    if (!doc?.id) throw new Error(`put(${col}) requires doc.id`);
+    this.cache[col].set(doc.id, doc);
+    await this._persist(col, doc);
+    return doc;
+  }
+  async remove(col, id) {
+    this.cache[col].delete(id);
+    await this._delete(col, id);
+  }
+  async appendAudit(entry) {
+    // Monotonic sequence: exact ordering even when two entries share a millisecond.
+    entry.seq = ++this.auditSeq;
+    this.recentAudit.push(entry);
+    if (this.recentAudit.length > AUDIT_CACHE) this.recentAudit.shift();
+    await this._appendAudit(entry);
+  }
+}
+
+// ---------------------------------------------------------------- JSON file
+class JsonStore extends BaseStore {
+  constructor(file) {
+    super();
+    this.file = file;
+    this.kind = 'Local JSON file';
+    this.audit = [];
+    this._flushing = null;
+    this._dirty = false;
+  }
+  async init() {
+    await fsp.mkdir(path.dirname(this.file), { recursive: true });
+    if (fs.existsSync(this.file)) {
+      const raw = JSON.parse(await fsp.readFile(this.file, 'utf8'));
+      if (raw.schema !== 2) {
+        throw new Error(
+          `${this.file} is not a v2 data file. Move it away (the old prototype format is not compatible) and restart.`,
+        );
+      }
+      for (const c of COLLECTIONS) for (const d of raw[c] || []) this.cache[c].set(d.id, d);
+      this.audit = raw.audit || [];
+      this.auditSeq = this.audit.reduce((m, a) => Math.max(m, a.seq || 0), 0);
+      this.recentAudit = this.audit.slice(-AUDIT_CACHE);
+    }
+  }
+  _persist() {
+    return this._scheduleFlush();
+  }
+  _delete() {
+    return this._scheduleFlush();
+  }
+  _appendAudit(entry) {
+    this.audit.push(entry);
+    return this._scheduleFlush();
+  }
+  // Coalesce many writes in the same tick into one atomic file write.
+  _scheduleFlush() {
+    this._dirty = true;
+    if (!this._flushing) {
+      this._flushing = new Promise((resolve, reject) => {
+        setImmediate(async () => {
+          try {
+            while (this._dirty) {
+              this._dirty = false;
+              const snapshot = { schema: 2, saved_at: new Date().toISOString(), audit: this.audit };
+              for (const c of COLLECTIONS) snapshot[c] = this.all(c);
+              const tmp = `${this.file}.tmp`;
+              await fsp.writeFile(tmp, JSON.stringify(snapshot), 'utf8');
+              await fsp.rename(tmp, this.file);
+            }
+            resolve();
+          } catch (e) {
+            reject(e);
+          } finally {
+            this._flushing = null;
+          }
+        });
+      });
+    }
+    return this._flushing;
+  }
+  async queryAudit({ indentId, type, sku, limit = 100, before } = {}) {
+    let rows = this.audit;
+    if (indentId) rows = rows.filter((r) => r.indent_id === indentId);
+    if (type) rows = rows.filter((r) => r.type === type);
+    if (sku) rows = rows.filter((r) => r.sku_code === sku);
+    if (before) rows = rows.filter((r) => r.at < before);
+    return rows.slice(-limit).reverse();
+  }
+  async close() {
+    if (this._flushing) await this._flushing;
+  }
+}
+
+// ---------------------------------------------------------------- MongoDB
+class MongoStore extends BaseStore {
+  constructor(uri, dbName) {
+    super();
+    this.uri = uri;
+    this.dbName = dbName;
+    this.kind = 'MongoDB';
+  }
+  async init() {
+    const { MongoClient } = await import('mongodb');
+    this.client = new MongoClient(this.uri, { serverSelectionTimeoutMS: 10_000 });
+    await this.client.connect();
+    this.db = this.client.db(this.dbName);
+    for (const c of COLLECTIONS) {
+      const docs = await this.db.collection(c).find({}).toArray();
+      for (const { _id, ...d } of docs) this.cache[c].set(d.id, d);
+    }
+    this.auditCol = this.db.collection('audit');
+    await this.auditCol.createIndex({ at: -1 });
+    await this.auditCol.createIndex({ indent_id: 1, at: -1 });
+    const recent = await this.auditCol.find({}).sort({ at: -1, seq: -1 }).limit(AUDIT_CACHE).toArray();
+    this.auditSeq = recent.reduce((m, a) => Math.max(m, a.seq || 0), 0);
+    this.recentAudit = recent.reverse().map(({ _id, ...d }) => d);
+  }
+  _persist(col, doc) {
+    return this.db.collection(col).replaceOne({ _id: doc.id }, { ...doc, _id: doc.id }, { upsert: true });
+  }
+  _delete(col, id) {
+    return this.db.collection(col).deleteOne({ _id: id });
+  }
+  _appendAudit(entry) {
+    return this.auditCol.insertOne({ ...entry, _id: entry.id });
+  }
+  async queryAudit({ indentId, type, sku, limit = 100, before } = {}) {
+    const q = {};
+    if (indentId) q.indent_id = indentId;
+    if (type) q.type = type;
+    if (sku) q.sku_code = sku;
+    if (before) q.at = { $lt: before };
+    const rows = await this.auditCol.find(q).sort({ at: -1, seq: -1 }).limit(Math.min(limit, 1000)).toArray();
+    return rows.map(({ _id, ...d }) => d);
+  }
+  async close() {
+    await this.client?.close();
+  }
+}
+
+export async function createStore(cfg) {
+  const store = cfg.mongoUri ? new MongoStore(cfg.mongoUri, cfg.mongoDb) : new JsonStore(cfg.dataFile);
+  await store.init();
+  return store;
+}

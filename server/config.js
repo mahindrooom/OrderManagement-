@@ -1,0 +1,55 @@
+// Central configuration. Everything sensitive comes from environment variables;
+// nothing secret is committed to the repo (the old build shipped a VAPID private key).
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const list = (v, fallback) =>
+  (v ?? fallback)
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+const isProd = process.env.NODE_ENV === 'production';
+
+export const config = {
+  isProd,
+  port: Number(process.env.PORT || 4000),
+  rootDir: path.resolve(here, '..'),
+
+  // Role rules (BRD business rules): fixed admin allow-list, staff domains -> Sourcing, everyone else -> Supplier.
+  adminEmails: list(process.env.ADMIN_EMAILS, 'om.mahindroo@pluckk.co.in,admin@pluckk.co.in'),
+  staffDomains: list(process.env.STAFF_DOMAINS, 'pluckk.in,pluckk.co.in'),
+
+  // Storage: MongoDB when MONGODB_URI is set (mandatory in production), else a local JSON file.
+  mongoUri: process.env.MONGODB_URI || '',
+  mongoDb: process.env.MONGODB_DB || 'pluckk_procurement',
+  dataFile: process.env.DATA_FILE || path.resolve(here, '..', 'data', 'db.json'),
+
+  // Auth
+  jwtSecret: process.env.JWT_SECRET || '', // generated + persisted on first boot when empty
+  sessionHours: Number(process.env.SESSION_HOURS || 14),
+  otpTtlMinutes: 10,
+  otpMaxAttempts: 5,
+  otpResendSeconds: 30,
+  // In dev the OTP is returned in the API response so you can test without an SMTP server.
+  // Never enable this in production.
+  otpDevEcho: process.env.OTP_DEV_ECHO ? process.env.OTP_DEV_ECHO === 'true' : !isProd,
+
+  smtp: {
+    url: process.env.SMTP_URL || '', // e.g. smtps://user:pass@smtp.gmail.com:465
+    from: process.env.SMTP_FROM || 'Pluckk Procurement <no-reply@pluckk.in>',
+  },
+
+  // Web Push (VAPID). Generated + persisted on first boot when empty.
+  vapidPublic: process.env.VAPID_PUBLIC_KEY || '',
+  vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
+  vapidSubject: process.env.VAPID_SUBJECT || 'mailto:procurement@pluckk.in',
+
+  // Admin-only "reset demo data" button.
+  demoMode: process.env.DEMO_MODE ? process.env.DEMO_MODE === 'true' : !isProd,
+
+  // How often the scheduler checks whether the bidding window must close.
+  schedulerMs: Number(process.env.SCHEDULER_MS || 10_000),
+};

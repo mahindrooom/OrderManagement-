@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { io } from 'socket.io-client';
+
+// Session lives in sessionStorage: each browser tab signs in on its own (PRD FR-02),
+// which also lets an admin keep a supplier login open in a second tab for testing.
+const KEY = 'pluckk_session_v2';
+export const session = {
+  get() {
+    try {
+      return JSON.parse(sessionStorage.getItem(KEY));
+    } catch {
+      return null;
+    }
+  },
+  set(s) {
+    sessionStorage.setItem(KEY, JSON.stringify(s));
+  },
+  clear() {
+    sessionStorage.removeItem(KEY);
+  },
+};
+
+let onUnauthorized = () => {};
+export const setUnauthorizedHandler = (fn) => (onUnauthorized = fn);
+
+export async function api(path, { method = 'GET', body, form } = {}) {
+  const s = session.get();
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { ...(s?.token ? { authorization: `Bearer ${s.token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: form || (body !== undefined ? JSON.stringify(body) : undefined),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && s?.token) onUnauthorized();
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+export async function download(path, filename) {
+  const s = session.get();
+  const res = await fetch(`/api${path}`, { headers: { authorization: `Bearer ${s?.token}` } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Download failed');
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Live board over Socket.io with REST fallback. Refetches when the tab becomes visible again,
+ * because mobile browsers silently drop sockets in the background.
+ */
+export function useLiveBoard(restPath, onAlert) {
+  const [board, setBoard] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState(null);
+  const alertRef = useRef(onAlert);
+  alertRef.current = onAlert;
+
+  const reload = useCallback(async () => {
+    try {
+      setBoard(await api(restPath));
+      setError(null);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [restPath]);
+
+  useEffect(() => {
+    const s = session.get();
+    const socket = io({ auth: { token: s?.token }, transports: ['websocket', 'polling'] });
+    socket.on('connect', () => setConnected(true));
+    socket.on('disconnect', () => setConnected(false));
+    socket.on('connect_error', (e) => {
+      setConnected(false);
+      if (e.message === 'unauthorized') onUnauthorized();
+    });
+    socket.on('board', (b) => setBoard(b));
+    socket.on('alert', (a) => alertRef.current?.(a));
+    reload();
+    const vis = () => {
+      if (document.visibilityState === 'visible') {
+        socket.connected ? socket.emit('refresh') : socket.connect();
+      }
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      document.removeEventListener('visibilitychange', vis);
+      socket.close();
+    };
+  }, [reload]);
+
+  return { board, connected, error, reload };
+}
+
+// ---------------------------------------------------------------- web push
+const b64ToBytes = (b64) => {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+export function pushSupport() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    const ios = /iphone|ipad/i.test(navigator.userAgent);
+    return { ok: false, reason: ios ? 'On iPhone, tap Share → Add to Home Screen, then open Pluckk from the home screen to allow alerts.' : 'This browser cannot show lock-screen alerts. Open the link in Chrome, or install the app.' };
+  }
+  return { ok: true, permission: Notification.permission };
+}
+
+export async function enablePush() {
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser/site settings.');
+  const { publicKey } = await api('/push/public-key');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+  await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+  return true;
+}
+
+export async function hasPushSubscription() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    return Boolean(await reg?.pushManager.getSubscription()) && Notification.permission === 'granted';
+  } catch {
+    return false;
+  }
+}

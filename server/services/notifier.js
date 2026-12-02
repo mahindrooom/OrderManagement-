@@ -1,0 +1,109 @@
+// Targeted notifications. Two channels:
+//   1. Socket.io 'alert' event to the right room (staff room / one supplier's room) — app open
+//   2. Web Push (VAPID) to that user's saved subscriptions — app closed / phone locked
+// The old build pushed every alert (including "your quote was approved") to every subscriber.
+import * as webpush from 'web-push';
+import crypto from 'node:crypto';
+
+export class Notifier {
+  constructor({ store, cfg, log = console }) {
+    this.store = store;
+    this.cfg = cfg;
+    this.log = log;
+    this.io = null;
+    this.publicKey = '';
+  }
+
+  async init() {
+    let pub = this.cfg.vapidPublic;
+    let priv = this.cfg.vapidPrivate;
+    if (!pub || !priv) {
+      const meta = this.store.get('meta', 'secrets') || { id: 'secrets' };
+      if (!meta.vapid_public) {
+        const keys = webpush.generateVAPIDKeys();
+        meta.vapid_public = keys.publicKey;
+        meta.vapid_private = keys.privateKey;
+        await this.store.put('meta', meta);
+        this.log.info('[push] Generated VAPID keys and stored them in the database.');
+      }
+      pub = meta.vapid_public;
+      priv = meta.vapid_private;
+    }
+    webpush.setVapidDetails(this.cfg.vapidSubject, pub, priv);
+    this.publicKey = pub;
+  }
+
+  attach(io) {
+    this.io = io;
+  }
+
+  async subscribe(user, subscription) {
+    if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new Error('Invalid push subscription');
+    const id = crypto.createHash('sha256').update(subscription.endpoint).digest('hex').slice(0, 32);
+    await this.store.put('subscriptions', {
+      id,
+      endpoint: subscription.endpoint,
+      keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
+      user_id: user.id,
+      role: user.role,
+      vendor_id: user.vendor_id || null,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  async unsubscribe(endpoint) {
+    const sub = this.store.find('subscriptions', (s) => s.endpoint === endpoint);
+    if (sub) await this.store.remove('subscriptions', sub.id);
+  }
+
+  staff(msg) {
+    this._socket('staff', msg);
+    this._push((s) => s.role === 'ADMIN' || s.role === 'SOURCING', msg);
+  }
+
+  vendors(ids, msg) {
+    const set = new Set(ids);
+    if (!set.size) return;
+    for (const id of set) this._socket(`vendor:${id}`, msg);
+    this._push((s) => s.vendor_id && set.has(s.vendor_id), msg);
+  }
+
+  _socket(room, msg) {
+    this.io?.to(room).emit('alert', { id: crypto.randomUUID(), at: new Date().toISOString(), severity: msg.severity || 'info', title: msg.title, body: msg.body });
+  }
+
+  _push(filter, msg) {
+    const subs = this.store.all('subscriptions').filter(filter);
+    if (!subs.length) return;
+    const payload = JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag || undefined, url: '/', severity: msg.severity || 'info' });
+    // Fire-and-forget: never block a business action on a phone being reachable.
+    for (const sub of subs) {
+      webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: msg.severity === 'critical' ? 'high' : 'normal' }).catch((err) => {
+        if (err.statusCode === 404 || err.statusCode === 410) this.store.remove('subscriptions', sub.id).catch(() => {});
+        else this.log.warn('[push] send failed', err.statusCode || err.message);
+      });
+    }
+  }
+}
+
+export class Mailer {
+  constructor(cfg) {
+    this.cfg = cfg;
+    this.transport = null;
+  }
+  async init() {
+    if (!this.cfg.smtp.url) return false;
+    const nodemailer = (await import('nodemailer')).default;
+    this.transport = nodemailer.createTransport(this.cfg.smtp.url);
+    return true;
+  }
+  async sendOtp(email, code, ttl) {
+    if (!this.transport) throw new Error('SMTP not configured');
+    await this.transport.sendMail({
+      from: this.cfg.smtp.from,
+      to: email,
+      subject: `${code} is your Pluckk login code`,
+      text: `Your Pluckk procurement login code is ${code}. It expires in ${ttl} minutes. If you did not ask for it, ignore this email.`,
+    });
+  }
+}

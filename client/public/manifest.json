@@ -1,0 +1,10 @@
+{
+  "name": "Pluckk Procurement",
+  "short_name": "Pluckk Mandi",
+  "description": "Pluckk nightly mandi indent: quote, get awarded, report shortfalls",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

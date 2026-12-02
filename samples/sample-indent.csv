@@ -1,0 +1,12 @@
+sku_code,item_name,category,unit,required_qty,target_rate
+PLK-VEG-POT-01,Potato Agra Fresh,Vegetables,kg,150,22.50
+PLK-VEG-ONI-02,Onion Nashik Red,Vegetables,kg,120,28.00
+PLK-VEG-TOM-03,Tomato Hybrid Grade-A,Vegetables,kg,100,24.00
+PLK-VEG-CAP-04,Capsicum Green Shimla,Vegetables,kg,50,45.00
+PLK-VEG-BHI-05,Bhindi / Okra Tender,Vegetables,kg,60,38.00
+PLK-VEG-PAL-06,Palak Hydro / Desi Leafy,Vegetables,kg,40,26.00
+PLK-VEG-CAU-07,Cauliflower Medium,Vegetables,kg,75,32.00
+PLK-FRU-BAN-08,Robusta Banana Semi-Ripe,Fruits,kg,90,30.00
+PLK-FRU-POM-09,Pomegranate Bhagwa Fresh,Fruits,kg,50,110.00
+PLK-VEG-COR-10,Coriander Fresh Leaves,Vegetables,kg,35,40.00
+PLK-VEG-DRU-99,Drumstick (not in master yet),Vegetables,kg,20,60.00

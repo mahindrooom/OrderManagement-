@@ -1,0 +1,207 @@
+// REST API. Every route declares who may call it; identity comes only from the signed token,
+// never from a vendor_id in the request body (the old API trusted the body, so anyone could
+// quote, release or apply as any supplier).
+import express from 'express';
+import multer from 'multer';
+import { AppError } from '../services/engine.js';
+import { readIndentFile, validateIndentRows } from '../domain/indentParse.js';
+import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
+import { publicUser } from '../services/auth.js';
+import { round2, round3 } from '../domain/allocation.js';
+
+const STAFF = ['ADMIN', 'SOURCING'];
+
+export function buildRouter({ engine, auth, notifier, store, cfg }) {
+  const r = express.Router();
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+
+  const wrap = (fn) => async (req, res, next) => {
+    try {
+      const out = await fn(req, res);
+      if (out !== undefined && !res.headersSent) res.json(out);
+    } catch (e) {
+      next(e);
+    }
+  };
+  const authed = (roles) => (req, _res, next) => {
+    const h = req.headers.authorization || '';
+    const user = auth.userFromToken(h.startsWith('Bearer ') ? h.slice(7) : null);
+    if (!user) return next(new AppError(401, 'Please sign in again'));
+    if (roles && !roles.includes(user.role)) return next(new AppError(403, 'Your role cannot do this'));
+    req.user = user;
+    next();
+  };
+  const staff = authed(STAFF);
+  const admin = authed(['ADMIN']);
+  const vendor = authed(['VENDOR']);
+  const anyone = authed(null);
+
+  // ---------------------------------------------------------------- auth
+  r.post('/auth/request-otp', wrap((req) => auth.requestOtp(req.body?.email)));
+  r.post('/auth/verify-otp', wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
+  r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
+
+  r.get('/health', wrap(() => ({ ok: true, store: store.kind, time: new Date().toISOString() })));
+
+  // ---------------------------------------------------------------- shared reads
+  r.get('/sku-master', anyone, wrap((req) => {
+    const all = store.all('skus').sort((a, b) => a.category.localeCompare(b.category) || a.item_name.localeCompare(b.item_name));
+    return req.user.role === 'VENDOR' ? all.filter((s) => s.active !== false).map(({ sku_code, item_name, category, unit, mandi_spec }) => ({ sku_code, item_name, category, unit, mandi_spec })) : all;
+  }));
+
+  // ---------------------------------------------------------------- notifications
+  r.get('/push/public-key', wrap(() => ({ publicKey: notifier.publicKey })));
+  r.post('/push/subscribe', anyone, wrap(async (req) => {
+    await notifier.subscribe(req.user, req.body?.subscription);
+    return { ok: true };
+  }));
+  r.post('/push/unsubscribe', anyone, wrap(async (req) => {
+    await notifier.unsubscribe(req.body?.endpoint);
+    return { ok: true };
+  }));
+
+  // ---------------------------------------------------------------- supplier
+  r.get('/vendor/board', vendor, wrap((req) => vendorBoard(engine, req.user.vendor_id)));
+  r.get('/vendor/history', vendor, wrap((req) => ({ orders: vendorHistory(engine, req.user.vendor_id) })));
+  r.put('/vendor/catalog', vendor, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.user.vendor_id, req.body?.supplied_skus) })));
+  r.post('/vendor/quotes', vendor, wrap((req) => engine.submitQuote(req.user, req.body || {})));
+  r.post('/vendor/quotes/withdraw', vendor, wrap((req) => engine.withdrawQuote(req.user, req.body || {})));
+  r.post('/vendor/release', vendor, wrap((req) => engine.releaseAward(req.user, req.body || {})));
+  r.post('/vendor/round2/apply', vendor, wrap((req) => engine.applyRound2(req.user, req.body || {})));
+  r.post('/vendor/round2/withdraw', vendor, wrap((req) => engine.withdrawRound2(req.user, req.body || {})));
+
+  // ---------------------------------------------------------------- staff: live indent
+  r.get('/staff/board', staff, wrap(() => staffBoard(engine)));
+
+  r.post('/staff/indents/preview', staff, upload.single('file'), wrap((req) => {
+    let raw;
+    try {
+      raw = req.file ? readIndentFile(req.file.buffer, req.file.originalname) : req.body?.rows;
+    } catch (e) {
+      throw new AppError(400, `Could not read the file: ${e.message}`);
+    }
+    if (!Array.isArray(raw) || !raw.length) throw new AppError(400, 'The file has no rows');
+    const out = validateIndentRows(raw, engine.skuMap());
+    const cities = engine.settings().cities.map((c) => c.name);
+    // Default the city from the file name, e.g. indent_inventory_import_2026-12-01_mumbai.csv
+    const guess = cities.find((c) => (req.file?.originalname || '').toLowerCase().includes(c.toLowerCase()));
+    const city = cities.find((c) => c.toLowerCase() === String(req.body?.city || '').toLowerCase()) || guess || cities[0];
+    const timing = engine.planTiming(out.rows, city);
+    const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r.sku_code, { city }).length }));
+    const noSupplier = rows.filter((r) => r.catalogue_vendors === 0).length;
+    if (noSupplier) out.warnings.push(`${noSupplier} line(s) are not in any ${city} supplier's catalogue yet — nobody will see them until a catalogue includes them.`);
+    return { ...out, rows, city, cities, filename: req.file?.originalname || null };
+  }));
+
+  r.post('/staff/indents', staff, wrap(async (req) => {
+    const { rows, title, city, delivery_hub, replace } = req.body || {};
+    // Re-validate on commit; never trust rows edited on the client.
+    const v = validateIndentRows(Array.isArray(rows) ? rows : [], engine.skuMap());
+    if (v.errors.length) throw new AppError(400, `Fix these rows first: ${v.errors.slice(0, 5).join('; ')}`);
+    const indent = await engine.createIndent(req.user, { rows: v.rows, title, city, delivery_hub, replace: Boolean(replace) });
+    return { id: indent.id, number: indent.number, new_skus: indent.new_skus.length, warnings: v.warnings };
+  }));
+
+  r.post('/staff/window/lock', staff, wrap(async (req) => {
+    await engine.lockWindow(req.user, 'MANUAL');
+    return { ok: true };
+  }));
+  r.post('/staff/window/reopen', admin, wrap(async (req) => {
+    await engine.reopenWindow(req.user, req.body || {});
+    return { ok: true };
+  }));
+  r.post('/staff/round2/open', staff, wrap((req) => engine.openRound2(req.user, req.body || {})));
+  r.post('/staff/round2/close', staff, wrap((req) => engine.closeRound2(req.user, req.body || {})));
+  r.post('/staff/round2/review', staff, wrap((req) => engine.reviewRound2(req.user, req.body || {})));
+  r.post('/staff/sos', staff, wrap((req) => engine.sendSos(req.user, req.body || {})));
+
+  r.get('/staff/indents', staff, wrap(() => ({ indents: indentHistory(engine) })));
+  r.get('/staff/indents/:id', staff, wrap((req) => {
+    const indent = store.get('indents', req.params.id);
+    if (!indent) throw new AppError(404, 'Indent not found');
+    return { indent, summary: summarise(engine, indent), kpis: indentKpis(engine, indent) };
+  }));
+  r.get('/staff/indents/:id/po.csv', staff, wrap((req, res) => sendCsv(res, poCsv(engine, req.params.id), `PO-${req.params.id}`)));
+  r.get('/staff/indents/:id/summary.csv', staff, wrap((req, res) => sendCsv(res, summaryCsv(engine, req.params.id), `SKU-summary-${req.params.id}`)));
+
+  r.get('/staff/audit', staff, wrap(async (req) => ({
+    entries: await store.queryAudit({
+      indentId: req.query.indent_id || undefined,
+      type: req.query.type || undefined,
+      sku: req.query.sku || undefined,
+      before: req.query.before || undefined,
+      limit: Math.min(Number(req.query.limit) || 100, 500),
+    }),
+  })));
+
+  // ---------------------------------------------------------------- staff: suppliers
+  r.get('/staff/vendors', staff, wrap(() => ({ vendors: vendorDirectory(engine) })));
+  r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
+  r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
+  r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
+  r.put('/staff/vendors/:id/ratings', admin, wrap(async (req) => ({ ratings: await engine.setRatings(req.user, req.params.id, req.body || {}) })));
+
+  // ---------------------------------------------------------------- admin
+  r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
+  r.get('/admin/settings', staff, wrap(() => ({ settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
+  r.put('/admin/settings', admin, wrap(async (req) => ({ settings: publicSettings(await engine.updateSettings(req.user, req.body || {})) })));
+  r.post('/admin/demo-reset', admin, wrap(async (req) => {
+    if (!cfg.demoMode) throw new AppError(403, 'Demo reset is disabled (DEMO_MODE=false)');
+    return engine.resetDemo(req.user);
+  }));
+
+  r.use((req, _res, next) => next(new AppError(404, `No API route ${req.method} ${req.path}`)));
+  // eslint-disable-next-line no-unused-vars
+  r.use((err, _req, res, _next) => {
+    const status = err.status || (err.type === 'entity.parse.failed' ? 400 : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
+    if (status >= 500) console.error('[api]', err);
+    res.status(status).json({ error: status >= 500 ? 'Server error. Please retry.' : err.message });
+  });
+  return r;
+}
+
+// ---------------------------------------------------------------- CSV exports (FR-23)
+const cell = (v) => {
+  let s = v === null || v === undefined ? '' : String(v);
+  // Block spreadsheet formula injection, but leave phone numbers like +91… alone.
+  if (typeof v !== 'number' && (/^[=@\t\r]/.test(s) || /^[+-][^\d\s]/.test(s))) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const toCsv = (rows) => '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
+function sendCsv(res, rows, name) {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.csv"`);
+  res.send(toCsv(rows));
+}
+function loadIndent(engine, id) {
+  const indent = id === 'current' ? engine.activeIndent() : engine.store.get('indents', id);
+  if (!indent) throw new AppError(404, 'Indent not found');
+  return indent;
+}
+
+/** One line per supplier per SKU — what the DC receives against. */
+function poCsv(engine, id) {
+  const indent = loadIndent(engine, id);
+  const rows = [['PO / Indent', 'City', 'Business date', 'Supplier', 'Supplier phone', 'SKU code', 'Item', 'Unit', 'Qty', 'Rate (Rs)', 'Amount (Rs)', 'Target rate (Rs)', 'Above target', 'Award source', 'Delivery hub', 'Arrival cut-off (IST)']];
+  for (const item of indent.items) {
+    for (const a of item.awards) {
+      const net = round3(a.qty - a.released_qty);
+      if (net <= 0) continue;
+      const v = engine.vendor(a.vendor_id);
+      const hasT = item.target_rate !== null && item.target_rate !== undefined;
+      rows.push([indent.number, indent.city || '', indent.business_date, v?.name || a.vendor_name, v?.phone || '', item.sku_code, item.item_name, item.unit, net, a.rate, round2(net * a.rate), hasT ? item.target_rate : '', hasT ? (a.rate > item.target_rate ? 'YES' : 'NO') : '', a.source === 'ROUND2' ? 'Round 2' : 'L1 (cut-off)', indent.delivery?.hub, item.arrival_cutoff_ist || indent.delivery?.arrival_cutoff_ist]);
+    }
+  }
+  return rows;
+}
+
+function summaryCsv(engine, id) {
+  const indent = loadIndent(engine, id);
+  const rows = [['SKU code', 'Item', 'Category', 'Unit', 'Required', 'Fulfilled', 'Gap', 'Target rate', 'Avg procured rate', 'Bidding cut-off', 'Arrival by', 'Suppliers', 'Status']];
+  for (const item of indent.items) {
+    const d = engine.deriveItem(indent, item);
+    const sup = item.awards.filter((a) => a.qty - a.released_qty > 0).map((a) => `${a.vendor_name} ${round3(a.qty - a.released_qty)}${item.unit} @ ${a.rate}`).join(' | ');
+    rows.push([item.sku_code, item.item_name, item.category, item.unit, item.required_qty, d.allocated, d.remaining, item.target_rate ?? '', d.avg_rate || '', item.close_time_ist || '', item.arrival_cutoff_ist || '', sup || '—', d.status]);
+  }
+  return rows;
+}
