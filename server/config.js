@@ -23,10 +23,8 @@ export const config = {
   staffDomains: list(process.env.STAFF_DOMAINS, 'pluckk.in,pluckk.co.in'),
   // D-005: named non-Pluckk emails that get Sourcing (e.g. a personal Gmail used for testing).
   sourcingEmails: list(process.env.SOURCING_EMAILS, ''),
-  // D-006 / FR-31: fixed demo accounts, usable only with the shared DEMO_PASSWORD (off when empty).
+  // D-006 / FR-31: one-tap demo accounts, no passcode (owner's call, 2026-12-07). Empty = off.
   demoLogins: list(process.env.DEMO_LOGINS, ''),
-  // Fewer than 8 characters (after trimming) counts as unset: one shared passcode grants Admin on a public site.
-  demoPassword: (process.env.DEMO_PASSWORD || '').trim().length >= 8 ? process.env.DEMO_PASSWORD.trim() : '',
 
   // Storage: MongoDB when MONGODB_URI is set (mandatory in production), else a local JSON file.
   mongoUri: process.env.MONGODB_URI || '',

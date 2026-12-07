@@ -62,11 +62,11 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.get('/auth/config', wrap(() => ({
     google_client_id: cfg.googleClientId || null,
     email_login: emailLogin,
-    demo_logins: cfg.demoPassword ? cfg.demoLogins.map((email) => ({ email, role: resolveRole(email, cfg) })) : [],
+    demo_logins: cfg.demoLogins.map((email) => ({ email, role: resolveRole(email, cfg) })),
     cities: engine.settings().cities.map((c) => c.name), // for the supplier application form (FR-32)
   })));
   r.post('/auth/apply', ipLimit, wrap((req) => auth.submitApplication(req.body?.apply_token, req.body?.form)));
-  r.post('/auth/demo', ipLimit, wrap((req) => auth.loginDemo(req.body?.email, req.body?.password)));
+  r.post('/auth/demo', wrap((req) => auth.loginDemo(req.body?.email)));
   r.post('/auth/google', wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));

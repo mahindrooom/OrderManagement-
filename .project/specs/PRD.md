@@ -144,10 +144,10 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC6: A staff (admin/sourcing) email is accepted only from that domain's Google Workspace (`hd` claim equals the email's domain); otherwise 403.
 
 ### FR-31 Demo logins (Traces: BR-01; D-006)
-- While DEMO_PASSWORD is set, the login page offers one button per DEMO_LOGINS email; signing in needs that email plus the shared passcode. The role comes from the email as usual (FR-01).
-- AC1: Correct passcode + a listed email -> session with that email's role (admin / sourcing / supplier).
-- AC2: Wrong passcode, or an email not in DEMO_LOGINS -> refused, no session; attempts count toward the per-IP limit (FR-30).
-- AC3: With DEMO_PASSWORD empty, /auth/config lists no demo accounts and /auth/demo is refused.
+- While DEMO_LOGINS is set, the login page offers one button per email; one tap signs in, no passcode (D-006 amended). The role comes from the email as usual (FR-01).
+- AC1: A listed email -> session with that email's role (admin / sourcing / supplier).
+- AC2: An email not in DEMO_LOGINS -> refused, no session.
+- AC3: With DEMO_LOGINS empty, /auth/config lists no demo accounts and /auth/demo is refused.
 
 ### FR-32 Supplier application and approval (Traces: BR-10, FR-22; D-007)
 - A Google-verified email that is not staff and not an approved supplier can apply to become a supplier; Sourcing/Admin approve or reject.

@@ -86,13 +86,11 @@ export class Auth {
     return this._startSession(email, 'email code');
   }
 
-  /** FR-31 (D-006): fixed demo account + shared passcode, until Google sign-in is set up. */
-  async loginDemo(rawEmail, password) {
-    if (!this.cfg.demoPassword) throw new AppError(403, 'Demo login is turned off.');
+  /** FR-31 (D-006): one-tap demo account (no passcode), until Google sign-in is set up. */
+  async loginDemo(rawEmail) {
+    if (!this.cfg.demoLogins.length) throw new AppError(403, 'Demo login is turned off.');
     const email = String(rawEmail || '').trim().toLowerCase();
-    const digest = (x) => crypto.createHash('sha256').update(String(x || '')).digest();
-    const ok = crypto.timingSafeEqual(digest(password), digest(this.cfg.demoPassword));
-    if (!ok || !this.cfg.demoLogins.includes(email)) throw new AppError(401, 'Wrong demo account or passcode.');
+    if (!this.cfg.demoLogins.includes(email)) throw new AppError(401, 'Not a demo account.');
     return this._startSession(email, 'demo login');
   }
 

@@ -35,10 +35,8 @@ services:
         value: om.mahindroo@pluckk.co.in,admin@pluckk.co.in
       - key: SOURCING_EMAILS # D-005: named non-Pluckk emails with Sourcing access
         value: om.mahindroo16@gmail.com
-      - key: DEMO_LOGINS # D-006: fixed demo accounts (admin, sourcing, supplier)
+      - key: DEMO_LOGINS # D-006: one-tap demo accounts, NO passcode; empty this to turn them off
         value: om.mahindroo@pluckk.co.in,om.mahindroo16@gmail.com,mahindrooom@gmail.com
-      - key: DEMO_PASSWORD # shared passcode for demo logins; leave empty to turn them off
-        sync: false
       - key: JWT_SECRET
         generateValue: true
       # Proxies in front of the app. Render does not document its hop count; measured on 2026-12-07 via

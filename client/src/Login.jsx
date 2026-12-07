@@ -121,51 +121,33 @@ function SupplierApplication({ application, cities, onDone }) {
   );
 }
 
-/** FR-31 (D-006): fixed demo accounts + shared passcode. */
+/** FR-31 (D-006): one-tap demo accounts, no passcode. */
 function DemoLogin({ accounts, onLogin }) {
-  const [email, setEmail] = useState(accounts[0].email);
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
+  const enter = async (email) => {
+    setBusy(email);
     setError(null);
     try {
-      const r = await api('/auth/demo', { method: 'POST', body: { email, password } });
+      const r = await api('/auth/demo', { method: 'POST', body: { email } });
       session.set(r);
       onLogin(r);
     } catch (err) {
       setError(err.message);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <div className="space-y-3">
       <div className="text-xs font-semibold text-slate-500 uppercase">Demo access</div>
-      <div className="grid grid-cols-3 gap-2">
-        {accounts.map((a) => (
-          <button
-            key={a.email}
-            type="button"
-            onClick={() => setEmail(a.email)}
-            title={a.email}
-            className={`rounded-lg border px-2 py-2 text-sm font-semibold ${email === a.email ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
-          >
-            {ROLE_LABEL[a.role] || a.role}
-          </button>
-        ))}
-      </div>
-      <p className="truncate text-center text-xs text-slate-500">{email}</p>
-      <Field label="Demo passcode">
-        <input className={inputCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </Field>
-      <Button className="w-full" size="lg" busy={busy} type="submit">
-        Enter as {ROLE_LABEL[accounts.find((a) => a.email === email)?.role] || 'user'}
-      </Button>
+      {accounts.map((a) => (
+        <Button key={a.email} className="w-full" size="lg" variant="secondary" busy={busy === a.email} disabled={Boolean(busy)} onClick={() => enter(a.email)} title={a.email}>
+          Enter as {ROLE_LABEL[a.role] || a.role}
+        </Button>
+      ))}
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    </form>
+    </div>
   );
 }
 

@@ -37,6 +37,7 @@
 - Decision: DEMO_LOGINS (fixed emails) + DEMO_PASSWORD (shared passcode, set in Render); login page shows one button per account. Off when DEMO_PASSWORD is empty.
 - Rejected: passwordless buttons (public URL + real Atlas data = anyone could act as admin).
 - Affects: FR-31, T-006
+- Amended 2026-12-07 by owner: passcode removed ("don't keep any passcode"). One tap per DEMO_LOGINS email; off when DEMO_LOGINS is empty. Accepted risk: anyone with the URL can act as admin until DEMO_LOGINS is emptied.
 
 ## D-007 Unknown suppliers apply; staff approve - 2026-12-07 - Accepted
 - Context: with Google sign-in, unknown supplier emails were simply refused; owner wants a self-service application.
