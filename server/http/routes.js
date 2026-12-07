@@ -4,10 +4,10 @@
 import express from 'express';
 import multer from 'multer';
 import { AppError } from '../services/engine.js';
-import { readIndentFile, validateIndentRows } from '../domain/indentParse.js';
+import { readIndentFile, validateIndentRows, normaliseKeys, groupKey } from '../domain/indentParse.js';
 import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
 import { publicUser } from '../services/auth.js';
-import { round2, round3 } from '../domain/allocation.js';
+import { round2, round3, splitAwards } from '../domain/allocation.js';
 
 const STAFF = ['ADMIN', 'SOURCING'];
 
@@ -36,9 +36,29 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
   const vendor = authed(['VENDOR']);
   const anyone = authed(null);
 
+  // FR-30: login-code requests per client IP, on top of the per-email resend throttle.
+  const hits = new Map();
+  const ipLimit = (req, _res, next) => {
+    const now = Date.now();
+    const key = `${req.path}|${req.ip}`;
+    const recent = (hits.get(key) || []).filter((t) => now - t < cfg.otpIpWindowMs);
+    if (recent.length >= cfg.otpIpLimit) return next(new AppError(429, 'Too many login attempts from this network. Try again in a few minutes.'));
+    recent.push(now);
+    hits.set(key, recent);
+    next();
+  };
+  const readUpload = (req) => {
+    if (!req.file) throw new AppError(400, 'Attach a CSV file');
+    try {
+      return readIndentFile(req.file.buffer, req.file.originalname);
+    } catch (e) {
+      throw new AppError(400, `Could not read the file: ${e.message}`);
+    }
+  };
+
   // ---------------------------------------------------------------- auth
-  r.post('/auth/request-otp', wrap((req) => auth.requestOtp(req.body?.email)));
-  r.post('/auth/verify-otp', wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
+  r.post('/auth/request-otp', ipLimit, wrap((req) => auth.requestOtp(req.body?.email)));
+  r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
 
   r.get('/health', wrap(() => ({ ok: true, store: store.kind, time: new Date().toISOString() })));
@@ -46,7 +66,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
   // ---------------------------------------------------------------- shared reads
   r.get('/sku-master', anyone, wrap((req) => {
     const all = store.all('skus').sort((a, b) => a.category.localeCompare(b.category) || a.item_name.localeCompare(b.item_name));
-    return req.user.role === 'VENDOR' ? all.filter((s) => s.active !== false).map(({ sku_code, item_name, category, unit, mandi_spec }) => ({ sku_code, item_name, category, unit, mandi_spec })) : all;
+    const withGroup = all.map((s) => ({ ...s, group_key: groupKey(s.item_name, s.unit) }));
+    return req.user.role === 'VENDOR' ? withGroup.filter((s) => s.active !== false).map(({ sku_code, item_name, category, unit, mandi_spec, group_key }) => ({ sku_code, item_name, category, unit, mandi_spec, group_key })) : withGroup;
   }));
 
   // ---------------------------------------------------------------- notifications
@@ -87,7 +108,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
     const guess = cities.find((c) => (req.file?.originalname || '').toLowerCase().includes(c.toLowerCase()));
     const city = cities.find((c) => c.toLowerCase() === String(req.body?.city || '').toLowerCase()) || guess || cities[0];
     const timing = engine.planTiming(out.rows, city);
-    const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r.sku_code, { city }).length }));
+    const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r, { city }).length }));
     const noSupplier = rows.filter((r) => r.catalogue_vendors === 0).length;
     if (noSupplier) out.warnings.push(`${noSupplier} line(s) are not in any ${city} supplier's catalogue yet — nobody will see them until a catalogue includes them.`);
     return { ...out, rows, city, cities, filename: req.file?.originalname || null };
@@ -139,9 +160,14 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
   r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
   r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
   r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
+  r.post('/staff/vendors/import', staff, upload.single('file'), wrap((req) => engine.importVendors(req.user, readUpload(req).map((row) => {
+    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
+    return { name: l.name, email: l.email, phone: l.phone, cities: l.cities, sku_codes: l.sku_codes };
+  }))));
   r.put('/staff/vendors/:id/ratings', admin, wrap(async (req) => ({ ratings: await engine.setRatings(req.user, req.params.id, req.body || {}) })));
 
   // ---------------------------------------------------------------- admin
+  r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
   r.get('/admin/settings', staff, wrap(() => ({ settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
   r.put('/admin/settings', admin, wrap(async (req) => ({ settings: publicSettings(await engine.updateSettings(req.user, req.body || {})) })));
@@ -184,12 +210,13 @@ function poCsv(engine, id) {
   const indent = loadIndent(engine, id);
   const rows = [['PO / Indent', 'City', 'Business date', 'Supplier', 'Supplier phone', 'SKU code', 'Item', 'Unit', 'Qty', 'Rate (Rs)', 'Amount (Rs)', 'Target rate (Rs)', 'Above target', 'Award source', 'Delivery hub', 'Arrival cut-off (IST)']];
   for (const item of indent.items) {
+    const split = splitAwards(item.components || [item], item.awards);
     for (const a of item.awards) {
-      const net = round3(a.qty - a.released_qty);
-      if (net <= 0) continue;
       const v = engine.vendor(a.vendor_id);
       const hasT = item.target_rate !== null && item.target_rate !== undefined;
-      rows.push([indent.number, indent.city || '', indent.business_date, v?.name || a.vendor_name, v?.phone || '', item.sku_code, item.item_name, item.unit, net, a.rate, round2(net * a.rate), hasT ? item.target_rate : '', hasT ? (a.rate > item.target_rate ? 'YES' : 'NO') : '', a.source === 'ROUND2' ? 'Round 2' : 'L1 (cut-off)', indent.delivery?.hub, item.arrival_cutoff_ist || indent.delivery?.arrival_cutoff_ist]);
+      for (const part of split.get(a.id)) {
+        rows.push([indent.number, indent.city || '', indent.business_date, v?.name || a.vendor_name, v?.phone || '', part.sku_code, item.item_name, item.unit, part.qty, a.rate, round2(part.qty * a.rate), hasT ? item.target_rate : '', hasT ? (a.rate > item.target_rate ? 'YES' : 'NO') : '', a.source === 'ROUND2' ? 'Round 2' : 'L1 (cut-off)', indent.delivery?.hub, item.arrival_cutoff_ist || indent.delivery?.arrival_cutoff_ist]);
+      }
     }
   }
   return rows;
@@ -201,7 +228,7 @@ function summaryCsv(engine, id) {
   for (const item of indent.items) {
     const d = engine.deriveItem(indent, item);
     const sup = item.awards.filter((a) => a.qty - a.released_qty > 0).map((a) => `${a.vendor_name} ${round3(a.qty - a.released_qty)}${item.unit} @ ${a.rate}`).join(' | ');
-    rows.push([item.sku_code, item.item_name, item.category, item.unit, item.required_qty, d.allocated, d.remaining, item.target_rate ?? '', d.avg_rate || '', item.close_time_ist || '', item.arrival_cutoff_ist || '', sup || '—', d.status]);
+    rows.push([(item.components || [item]).map((c) => c.sku_code).join(' + '), item.item_name, item.category, item.unit, item.required_qty, d.allocated, d.remaining, item.target_rate ?? '', d.avg_rate || '', item.close_time_ist || '', item.arrival_cutoff_ist || '', sup || '—', d.status]);
   }
   return rows;
 }

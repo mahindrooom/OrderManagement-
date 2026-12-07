@@ -25,7 +25,7 @@ test('full night cycle on MongoDB', async (t) => {
 
 // upload → quotes → 5 AM lock → release → Round 2 → PO → restart
 async function nightCycle(t, storeCfg) {
-  const cfg = { ...config, ...storeCfg, demoMode: false, otpDevEcho: true, otpResendSeconds: 0, smtp: { url: '' }, port: 0 };
+  const cfg = { ...config, ...storeCfg, demoMode: false, otpDevEcho: true, otpResendSeconds: 0, otpIpLimit: 1000, smtp: { url: '' }, port: 0 };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, 1 Dec 2026
   const clock = () => now;
 
@@ -90,7 +90,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal(prev.status, 200, JSON.stringify(prev.json));
   assert.equal(prev.json.errors.length, 0);
   assert.deepEqual(prev.json.unmatched, ['PLK-VEG-DRU-99']);
-  const rows = prev.json.rows.map((r) => (r.sku_code === POT ? { ...r, required_qty: 100, target_rate: 25 } : r));
+  const rows = prev.json.rows.map((r) => (r.sku_code === POT ? { ...r, required_qty: 100, target_rate: 25, components: undefined } : r));
   const up = await call('POST', '/api/staff/indents', { token: src, body: { rows, title: 'Night indent' } });
   assert.equal(up.status, 200, JSON.stringify(up.json));
   assert.equal((await call('POST', '/api/staff/indents', { token: src, body: { rows } })).status, 409, 'second upload needs explicit replace');

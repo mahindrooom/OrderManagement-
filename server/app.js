@@ -30,7 +30,9 @@ export async function createApp(cfg, { clock, log = console } = {}) {
 
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // Trust X-Forwarded-For only behind a proxy that rewrites it (e.g. TRUST_PROXY=1 on Render);
+  // otherwise a client could fake its IP and bypass the login-code limit (FR-30).
+  app.set('trust proxy', cfg.trustProxy);
   app.use(express.json({ limit: '1mb' }));
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

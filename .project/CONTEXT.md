@@ -1,0 +1,33 @@
+# Project Context
+<!-- Read first by every agent. Cap: 120 lines. Facts only; verify before writing. -->
+
+## What & why
+- Product: Pluckk nightly mandi procurement - suppliers quote on the night indent, lowest rate awarded at each line's cut-off, shortfalls re-sourced via Round 2.
+- Users: Pluckk Admin + Sourcing (staff console), mandi suppliers (mobile web app).
+- Current milestone: Mumbai pilot ~21 Dec 2026; plan doc https://claude.ai/artifact/SqyvQYKAExyRT2LQDEGUGp
+
+## Stack
+- Node 24, Express 5, Socket.io 4, web-push; React 19 + Vite 8 + Tailwind 4 (client/).
+- Storage: MongoDB Atlas when MONGODB_URI set (.env, git-ignored), else data/db.json.
+- Hosting: not deployed yet (runs on localhost:4000).
+
+## Repo map
+- `server/services/engine.js` - every state change (queue-serialised, audited)
+- `server/services/views.js` - role-shaped read models (supplier isolation) + KPIs
+- `server/domain/` - allocation (L1), indentParse (CSV), timing (city/product cut-offs), time (IST)
+- `server/http/routes.js` - REST routes with role checks, CSV exports
+- `client/src/vendor/`, `client/src/staff/` - supplier app, staff console
+- `test/` - node:test unit + end-to-end (JSON + in-memory MongoDB)
+
+## Commands (verified 2026-12-04)
+- Install + build client: `npm run build`
+- Run: `npm start` (reads .env)
+- Test: `npm test` (set SKIP_MONGO_TEST=1 to skip the MongoDB variant)
+
+## Constraints & conventions
+- Run exactly one server instance (in-memory queue and login rate limit; see README).
+- Supplier identity only from the JWT, never the request body.
+- Tests name the requirement they prove: `FR-## AC#`.
+
+## Specs
+- BRD: `.project/specs/BRD.md`  PRD: `.project/specs/PRD.md` (FR-25..FR-30 added 2026-12-07)  Gap analysis: `GAP_ANALYSIS.md`

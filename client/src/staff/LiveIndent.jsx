@@ -219,7 +219,7 @@ function ItemsTable({ board }) {
                   <td className="px-2 py-2.5">
                     <div className="font-semibold">{i.item_name}</div>
                     <div className="text-xs text-slate-500">
-                      {i.sku_code} · {i.catalogue_vendor_count} supplier{i.catalogue_vendor_count === 1 ? '' : 's'} in catalogue
+                      {i.components.map((c) => c.sku_code).join(' + ')} · {i.catalogue_vendor_count} supplier{i.catalogue_vendor_count === 1 ? '' : 's'} in catalogue
                     </div>
                   </td>
                   <td className="tnum px-2 text-right">{qty(i.required_qty, i.unit)}</td>
@@ -311,6 +311,7 @@ function ItemDetail({ item, locked }) {
                 <span className="tnum">
                   {qty(a.net_qty, item.unit)} @ {inr(a.rate)}
                   {a.released_qty > 0 && <span className="text-red-700"> (released {qty(a.released_qty)})</span>}
+                  {item.components.length > 1 && a.split?.length > 0 && <span className="block text-slate-500">{a.split.map((p) => `${p.sku_code} ${qty(p.qty)}`).join(' · ')}</span>}
                 </span>
               </div>
             ))}

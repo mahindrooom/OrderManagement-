@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { UserPlus, Search, Star, Pencil, Plus } from 'lucide-react';
+import { UserPlus, Search, Star, Pencil, Plus, Upload } from 'lucide-react';
 import { api } from '../api.js';
 import { Badge, Button, Card, Field, Modal, cx, inputCls, inr, pct, qty, useAction } from '../ui.jsx';
 import { CatalogueEditor } from '../vendor/VendorApp.jsx';
@@ -11,6 +11,57 @@ function useLoad(path, key) {
     reload();
   }, [reload]);
   return [data, reload];
+}
+
+/** Uploads a CSV to `path`; any refusal (e.g. the list of bad rows) is shown in a dialog. */
+function CsvImport({ label, path, hint, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const go = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const r = await api(path, { method: 'POST', form });
+      setResult({ ok: true, r });
+      onDone();
+    } catch (e) {
+      setResult({ ok: false, message: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <label className={cx('inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50', busy && 'opacity-60')} title={hint}>
+        <Upload className="size-4" /> {busy ? 'Importing…' : label}
+        <input type="file" accept=".csv,text/csv" className="hidden" disabled={busy} onChange={(e) => { go(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+      {result && (
+        <Modal title={result.ok ? 'Import done' : 'Nothing imported'} onClose={() => setResult(null)}>
+          {result.ok ? (
+            <ul className="list-disc space-y-1 pl-5 text-sm">
+              {Object.entries(result.r).map(([k, v]) => (
+                <li key={k}>
+                  {k.replaceAll('_', ' ')}: <b>{v}</b>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="list-disc space-y-1 pl-5 text-sm text-red-800">
+              {result.message
+                .replace(/^Nothing imported\. Fix these rows: /, '')
+                .split('; ')
+                .map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+            </ul>
+          )}
+        </Modal>
+      )}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------- Suppliers
@@ -31,6 +82,7 @@ export function Vendors({ isAdmin }) {
             <Search className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
             <input className={inputCls + ' pl-10'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          <CsvImport label="Import CSV" path="/staff/vendors/import" hint="Columns: name, email, phone, cities, sku_codes (separate several with ;). Existing emails are updated." onDone={reload} />
           <Button onClick={() => setModal({ type: 'new' })}>
             <UserPlus className="size-4" /> Onboard
           </Button>
@@ -232,6 +284,7 @@ export function SkuMaster({ isAdmin }) {
         <h1 className="text-lg font-extrabold">SKU master ({skus.length})</h1>
         <div className="flex gap-2">
           <input className={inputCls + ' sm:w-64'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          {isAdmin && <CsvImport label="Import product list" path="/admin/sku-master/import" hint="The full inventory export (sku_code, sku_name, buy_uom). Zero-quantity rows are included." onDone={reload} />}
           {isAdmin && (
             <Button onClick={() => setEdit({})}>
               <Plus className="size-4" /> Add SKU

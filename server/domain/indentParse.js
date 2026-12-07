@@ -14,7 +14,10 @@ const ALIASES = {
   target_rate: ['target_rate', 'rate', 'target', 'target_price', 'price'],
 };
 
-function normaliseKeys(row) {
+/** D-001: suppliers know a product by name + unit; SKU codes sharing both are one product. */
+export const groupKey = (name, unit) => `${String(name || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${String(unit || '').trim().toLowerCase()}`;
+
+export function normaliseKeys(row) {
   const lower = Object.fromEntries(
     Object.entries(row).map(([k, v]) => [String(k).replace(/^﻿/, '').trim().toLowerCase(), v]),
   );
@@ -48,8 +51,10 @@ export function validateIndentRows(rawRows, skuMaster) {
   const warnings = [];
   const bySku = new Map();
   let skippedZero = 0;
+  // Merged rows sent back from a preview carry their codes in `components`: validate per code again.
+  const flat = rawRows.flatMap((r) => (Array.isArray(r?.components) ? r.components.map((c) => ({ ...r, components: undefined, sku_code: c.sku_code, required_qty: c.required_qty, target_rate: c.target_rate ?? r.target_rate })) : [r]));
 
-  rawRows.forEach((raw, i) => {
+  flat.forEach((raw, i) => {
     const line = i + 2; // header is line 1
     const r = normaliseKeys(raw || {});
     const code = String(r.sku_code || '').trim().toUpperCase();
@@ -95,12 +100,29 @@ export function validateIndentRows(rawRows, skuMaster) {
     });
   });
 
-  const rows = [...bySku.values()];
-  const unmatched = rows.filter((r) => !r.matched).map((r) => r.sku_code);
+  // FR-27: one line per name + unit, quantity summed; the first code in the file represents the line.
+  const byGroup = new Map();
+  for (const r of bySku.values()) {
+    const k = groupKey(r.item_name, r.unit);
+    const g = byGroup.get(k);
+    if (!g) {
+      byGroup.set(k, { ...r, components: [{ sku_code: r.sku_code, required_qty: r.required_qty, target_rate: r.target_rate, matched: r.matched }] });
+      continue;
+    }
+    g.components.push({ sku_code: r.sku_code, required_qty: r.required_qty, target_rate: r.target_rate, matched: r.matched });
+    g.required_qty = round3(g.required_qty + r.required_qty);
+    g.matched = g.matched && r.matched;
+    const ts = g.components.map((c) => c.target_rate);
+    g.target_rate = ts.includes(null) ? null : round2(g.components.reduce((n, c) => n + c.target_rate * c.required_qty, 0) / g.required_qty);
+  }
+  const rows = [...byGroup.values()];
+  const unmatched = rows.flatMap((r) => r.components.filter((c) => !c.matched).map((c) => c.sku_code));
   if (skippedZero) warnings.unshift(`${skippedZero} row(s) with 0 or empty quantity skipped.`);
   if (unmatched.length)
     warnings.push(`${unmatched.length} new SKU(s) will be added to the SKU Master on publish: ${unmatched.slice(0, 8).join(', ')}${unmatched.length > 8 ? '…' : ''}`);
   const noTarget = rows.filter((r) => r.target_rate === null).length;
+  const merged = rows.filter((r) => r.components.length > 1).length;
+  if (merged) warnings.push(`${merged} line(s) merge SKU codes with the same name and unit (suppliers see one line each).`);
   if (noTarget) warnings.push(`${noTarget} line(s) have no target rate — suppliers quote without a target.`);
   return { rows, errors, warnings, unmatched, skipped_zero: skippedZero };
 }

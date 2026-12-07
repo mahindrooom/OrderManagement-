@@ -564,44 +564,46 @@ export function CatalogueEditor({ selected, onSave, saving }) {
     api('/sku-master').then((r) => setSkus(r.filter((s) => s.active !== false)), () => setSkus([]));
   }, []);
   useEffect(() => setSel(new Set(selected)), [selected]);
-  if (!skus) return <div className="py-6 text-center text-sm text-slate-500">Loading SKUs…</div>;
-  const shown = skus.filter((s) => !q || `${s.item_name} ${s.sku_code} ${s.category}`.toLowerCase().includes(q.toLowerCase()));
-  const cats = [...new Set(shown.map((s) => s.category))];
-  const toggle = (c) =>
+  if (!skus) return <div className="py-6 text-center text-sm text-slate-500">Loading products…</div>;
+  // FR-26: one option per name + unit (D-001); ticking it selects every SKU code in that group.
+  const groups = [...skus.reduce((m, s) => {
+    const g = m.get(s.group_key) || { key: s.group_key, item_name: s.item_name, unit: s.unit, codes: [] };
+    g.codes.push(s.sku_code);
+    return m.set(s.group_key, g);
+  }, new Map()).values()].sort((a, b) => a.item_name.localeCompare(b.item_name));
+  const isOn = (g) => g.codes.some((c) => sel.has(c));
+  const needle = q.trim().toLowerCase();
+  const matches = groups.filter((g) => !needle || `${g.item_name} ${g.unit} ${g.codes.join(' ')}`.toLowerCase().includes(needle));
+  const LIMIT = 60;
+  const shown = needle ? matches.slice(0, 200) : [...matches.filter(isOn), ...matches.filter((g) => !isOn(g)).slice(0, LIMIT)];
+  const toggle = (g) =>
     setSel((x) => {
       const n = new Set(x);
-      n.has(c) ? n.delete(c) : n.add(c);
+      const on = g.codes.some((c) => n.has(c));
+      g.codes.forEach((c) => (on ? n.delete(c) : n.add(c)));
       return n;
     });
   const changed = sel.size !== selected.length || selected.some((s) => !sel.has(s));
+  const picked = groups.filter(isOn).length;
   return (
     <div className="space-y-3">
       <div className="relative">
         <Search className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
-        <input className={inputCls + ' pl-10'} placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={inputCls + ' pl-10'} placeholder={`Search ${groups.length} products`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {cats.map((c) => (
-        <div key={c}>
-          <div className="mb-1 text-xs font-bold tracking-wide text-slate-500 uppercase">{c}</div>
-          <div className="grid gap-1 sm:grid-cols-2">
-            {shown
-              .filter((s) => s.category === c)
-              .map((s) => (
-                <label key={s.sku_code} className={cx('flex cursor-pointer items-start gap-3 rounded-lg border p-3', sel.has(s.sku_code) ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white')}>
-                  <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={sel.has(s.sku_code)} onChange={() => toggle(s.sku_code)} />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{s.item_name}</span>
-                    <span className="block text-xs text-slate-500">
-                      {s.sku_code} · {s.unit}
-                    </span>
-                  </span>
-                </label>
-              ))}
-          </div>
-        </div>
-      ))}
+      <div className="grid gap-1 sm:grid-cols-2">
+        {shown.map((g) => (
+          <label key={g.key} title={g.codes.join(', ')} className={cx('flex cursor-pointer items-center gap-3 rounded-lg border p-3', isOn(g) ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white')}>
+            <input type="checkbox" className="size-4 accent-brand-600" checked={isOn(g)} onChange={() => toggle(g)} />
+            <span className="min-w-0 flex-1 text-sm font-semibold">{g.item_name}</span>
+            <Badge>{g.unit}</Badge>
+          </label>
+        ))}
+      </div>
+      {!needle && matches.length - shown.length > 0 && <p className="text-center text-xs text-slate-500">Showing {shown.length} of {matches.length} products — search to find the rest.</p>}
+      {needle && matches.length === 0 && <p className="text-center text-sm text-slate-500">No product matches “{q}”.</p>}
       <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-slate-200 bg-white py-3">
-        <span className="text-sm text-slate-600">{sel.size} selected</span>
+        <span className="text-sm text-slate-600">{picked} products selected</span>
         <Button busy={saving} disabled={!changed} onClick={() => onSave([...sel])}>
           Save catalogue
         </Button>

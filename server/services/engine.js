@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { allocate, compositeRating, DEFAULT_WEIGHTS, round2, round3 } from '../domain/allocation.js';
 import { istDate, nextIstTime, parseHHMM, fmtIst } from '../domain/time.js';
 import { resolveTiming, cleanCities, findCity } from '../domain/timing.js';
+import { groupKey } from '../domain/indentParse.js';
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -66,6 +67,7 @@ export class Engine {
   /** Bring indents saved by an earlier version (one window per indent) up to per-line timing. */
   async migrate() {
     for (const indent of this.store.all('indents')) {
+      for (const i of indent.items) i.components ||= [{ sku_code: i.sku_code, required_qty: i.required_qty, target_rate: i.target_rate ?? null }];
       if (indent.items.every((i) => i.closes_at)) continue;
       const w = indent.window || {};
       for (const i of indent.items) {
@@ -116,6 +118,17 @@ export class Engine {
   }
   skuMap() {
     return new Map(this.store.all('skus').map((s) => [s.sku_code, s]));
+  }
+  /** D-001: SKU code -> name+unit group key (memoised; reset whenever SKUs are written). */
+  skuGroups() {
+    this._groups ||= new Map(this.store.all('skus').map((s) => [s.sku_code, groupKey(s.item_name, s.unit)]));
+    return this._groups;
+  }
+  /** FR-26: a supplier carries a line if any of its codes shares a name+unit group with their catalogue. */
+  carries(vendor, item) {
+    const g = this.skuGroups();
+    const mine = new Set((vendor.supplied_skus || []).map((c) => g.get(c) || c));
+    return (item.components || [item]).some((c) => mine.has(g.get(c.sku_code) || c.sku_code));
   }
   ratingOf = (vendorId) => compositeRating(this.vendor(vendorId)?.ratings, this.settings().rating_weights);
 
@@ -229,11 +242,11 @@ export class Engine {
       item.awards.some((a) => a.vendor_id === vendor.id) ||
       item.round2.applications.some((a) => a.vendor_id === vendor.id);
     if (involved) return true;
-    return item.matched && (vendor.supplied_skus || []).includes(item.sku_code) && this.vendorServesCity(vendor, indent?.city);
+    return item.matched && this.carries(vendor, item) && this.vendorServesCity(vendor, indent?.city);
   }
 
-  catalogVendorsFor(skuCode, { except, city } = {}) {
-    return this.vendors().filter((v) => v.active !== false && v.id !== except && (v.supplied_skus || []).includes(skuCode) && this.vendorServesCity(v, city));
+  catalogVendorsFor(item, { except, city } = {}) {
+    return this.vendors().filter((v) => v.active !== false && v.id !== except && this.carries(v, item) && this.vendorServesCity(v, city));
   }
 
   _item(indent, skuCode) {
@@ -319,11 +332,12 @@ export class Engine {
         updated_at: this.iso(),
       };
       await this.store.put('skus', sku);
+      this._groups = null;
       // Keep tonight's line in step with the master (name/category/spec, and go live if it was unmatched).
       const indent = this.activeIndent();
-      const line = indent?.items.find((i) => i.sku_code === code);
+      const line = indent?.items.find((i) => i.components.some((c) => c.sku_code === code));
       if (line && sku.active) {
-        Object.assign(line, { matched: true, item_name: sku.item_name, category: sku.category, mandi_spec: sku.mandi_spec });
+        Object.assign(line, { matched: line.components.every((c) => this.store.get('skus', c.sku_code)?.active !== false), category: sku.category, mandi_spec: sku.mandi_spec, ...(line.components.length === 1 ? { item_name: sku.item_name } : {}) });
         await this.store.put('indents', indent);
       }
       await this.audit(actor, prev ? 'SKU_UPDATED' : 'SKU_CREATED', { title: `${prev ? 'Updated' : 'Added'} SKU ${code}`, sku_code: code, indent: line ? indent : null, data: sku });
@@ -413,6 +427,77 @@ export class Engine {
     });
   }
 
+  /** FR-25: load the full product list (zero-quantity rows included) into the SKU Master. */
+  importSkus(actor, rows) {
+    return this.mutate(async () => {
+      const at = this.iso();
+      const seen = new Set();
+      const changed = [];
+      let added = 0;
+      for (const r of rows) {
+        const code = String(r.sku_code || '').trim().toUpperCase();
+        const name = String(r.item_name || '').trim();
+        if (!code || !name || seen.has(code)) continue;
+        seen.add(code);
+        const prev = this.store.get('skus', code);
+        const unit = String(r.unit || prev?.unit || 'kg').trim();
+        if (prev && prev.item_name === name && prev.unit === unit) continue;
+        if (!prev) added++;
+        changed.push({ ...(prev || { category: 'Uncategorised', benchmark_rate: 0, mandi_spec: '', active: true, created_from: 'product import' }), id: code, sku_code: code, item_name: name.slice(0, 120), unit, updated_at: at });
+      }
+      if (!seen.size) throw bad('No rows with sku_code and a product name found');
+      await this.store.putMany('skus', changed);
+      this._groups = null;
+      await this.audit(actor, 'SKU_IMPORTED', { title: `Product list imported: ${added} new, ${changed.length - added} updated`, message: `${seen.size} rows read`, data: { added, updated: changed.length - added, rows: seen.size } });
+      return { rows: seen.size, added, updated: changed.length - added, unchanged: seen.size - changed.length };
+    });
+  }
+
+  /** FR-29: onboard/update suppliers + catalogues from one CSV; any bad row -> nothing changes. */
+  importVendors(actor, rows) {
+    return this.mutate(async () => {
+      const skus = this.skuMap();
+      const cities = this.settings().cities.map((c) => c.name);
+      const list = (v) => String(v || '').split(/[;|,\s]+/).map((x) => x.trim()).filter(Boolean);
+      const errors = [];
+      const seen = new Set();
+      if (!rows.length) errors.push('The file has no rows');
+      const plan = rows.map((r, i) => {
+        const line = i + 2;
+        const email = String(r.email || '').trim().toLowerCase();
+        const existing = this.store.find('vendors', (v) => v.email === email);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push(`Line ${line}: invalid email "${r.email || ''}"`);
+        else if (seen.has(email)) errors.push(`Line ${line}: ${email} appears twice`);
+        else if (this.store.find('users', (u) => u.email === email && u.role !== 'VENDOR')) errors.push(`Line ${line}: ${email} is a Pluckk staff login`);
+        seen.add(email);
+        if (!existing && !String(r.name || '').trim()) errors.push(`Line ${line}: name is required for a new supplier`);
+        const codes = list(r.sku_codes).map((c) => c.toUpperCase());
+        const unknown = codes.filter((c) => !skus.has(c));
+        if (unknown.length) errors.push(`Line ${line}: unknown SKU code(s) ${unknown.join(', ')}`);
+        const cityList = list(r.cities);
+        const badCity = cityList.filter((c) => !cities.some((k) => k.toLowerCase() === c.toLowerCase()));
+        if (badCity.length) errors.push(`Line ${line}: unknown city ${badCity.join(', ')} (Settings has ${cities.join(', ')})`);
+        return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
+      });
+      if (errors.length) throw bad(`Nothing imported. Fix these rows: ${errors.join('; ')}`);
+      const at = this.iso();
+      const docs = plan.map((p) => {
+        const v = p.existing || { id: newId('v'), email: p.email, ratings: { quality: 3, price: 3, fill_rate: 3, delivery_time: 3 }, active: true, created_at: at, created_by: actor.email, supplied_skus: [], cities: [] };
+        return {
+          ...v,
+          name: (p.name || v.name).slice(0, 100),
+          phone: p.phone ? p.phone.slice(0, 20) : v.phone || '',
+          cities: p.hasCities ? this._cleanVendorCities(p.cityList) : v.cities || [],
+          supplied_skus: p.hasCodes ? [...new Set(p.codes)] : v.supplied_skus,
+        };
+      });
+      await this.store.putMany('vendors', docs);
+      const created = plan.filter((p) => !p.existing).length;
+      await this.audit(actor, 'VENDORS_IMPORTED', { title: `Supplier import: ${created} new, ${docs.length - created} updated`, data: { emails: docs.map((d) => d.email) } });
+      return { created, updated: docs.length - created };
+    });
+  }
+
   // ------------------------------------------------------------------ indent lifecycle
   /** Timing for each row in a city (used by upload preview and publish). */
   planTiming(rows, cityName, fromMs = this.now()) {
@@ -444,11 +529,10 @@ export class Engine {
 
       // New SKUs in the file go into the SKU Master so suppliers can add them to their catalogue.
       const created = [];
-      for (const r of rows.filter((x) => !this.store.get('skus', x.sku_code))) {
-        const sku = { id: r.sku_code, sku_code: r.sku_code, item_name: r.item_name, category: r.category || 'Uncategorised', unit: r.unit, benchmark_rate: 0, mandi_spec: '', active: true, updated_at: this.iso(now), created_from: 'indent upload' };
-        await this.store.put('skus', sku);
-        created.push(r.sku_code);
-      }
+      const newSkus = rows.flatMap((r) => (r.components || [r]).filter((c) => !this.store.get('skus', c.sku_code)).map((c) => ({ id: c.sku_code, sku_code: c.sku_code, item_name: r.item_name, category: r.category || 'Uncategorised', unit: r.unit, benchmark_rate: 0, mandi_spec: '', active: true, updated_at: this.iso(now), created_from: 'indent upload' })));
+      await this.store.putMany('skus', newSkus);
+      created.push(...newSkus.map((x) => x.sku_code));
+      this._groups = null;
       const skus = this.skuMap();
       const timing = this.planTiming(rows, cityCfg.name, now);
 
@@ -478,7 +562,8 @@ export class Engine {
             mandi_spec: m?.mandi_spec || r.mandi_spec || '',
             required_qty: r.required_qty,
             target_rate: r.target_rate ?? null,
-            matched: m?.active !== false,
+            matched: (r.components || [r]).every((c) => skus.get(c.sku_code)?.active !== false),
+            components: (r.components || [r]).map((c) => ({ sku_code: c.sku_code, required_qty: c.required_qty, target_rate: c.target_rate ?? null })),
             close_time_ist: t.close_time_ist,
             closes_at: t.closes_at,
             arrival_cutoff_ist: t.arrival_cutoff_ist,
@@ -508,7 +593,7 @@ export class Engine {
       if (Date.parse(indent.window.first_close_at) - now > 12 * 3600 * 1000) this.log.warn(`[engine] Indent ${indent.number}: first cut-off is more than 12h away.`);
 
       for (const v of this.vendors().filter((x) => x.active !== false && this.vendorServesCity(x, indent.city))) {
-        const mine = indent.items.filter((i) => i.matched && v.supplied_skus.includes(i.sku_code));
+        const mine = indent.items.filter((i) => i.matched && this.carries(v, i));
         if (!mine.length) continue;
         const first = mine.map((i) => i.closes_at).sort()[0];
         this.notifier.vendors([v.id], {
@@ -547,7 +632,7 @@ export class Engine {
     this.notifier.staff({ severity: 'critical', title: `Shortfall: ${item.item_name}`, body: `${vendor.name} dropped ${released} ${item.unit}. Uncovered now ${d.remaining} ${item.unit}.`, tag: `release-${item.sku_code}` });
     if (d.remaining > 0)
       this.notifier.vendors(
-        this.catalogVendorsFor(item.sku_code, { except: vendor.id, city: indent.city }).map((v) => v.id),
+        this.catalogVendorsFor(item, { except: vendor.id, city: indent.city }).map((v) => v.id),
         { title: `${item.item_name}: ${d.remaining} ${item.unit} needed`, body: `Quantity re-opened.${tgt(item)} Quote before ${fmtIst(Date.parse(item.closes_at))}.`, tag: `reopen-${item.sku_code}` },
       );
   }
@@ -559,7 +644,7 @@ export class Engine {
       const indent = this._requireIndent();
       const item = this._item(indent, String(sku_code || '').toUpperCase());
       this._ensureItemOpen(item);
-      if (!item.matched || !vendor.supplied_skus.includes(item.sku_code) || !this.vendorServesCity(vendor, indent.city))
+      if (!item.matched || !this.carries(vendor, item) || !this.vendorServesCity(vendor, indent.city))
         throw forbidden('This item is not in your supply catalogue. Add it to your catalogue first.');
       const r = round2(this._num(rate, 'Rate'));
       const q = round3(this._num(qty, 'Quantity'));
@@ -792,7 +877,7 @@ export class Engine {
       const d = this.deriveItem(indent, item);
       if (d.remaining <= 0) continue;
       this.notifier.vendors(
-        this.catalogVendorsFor(item.sku_code, { except: exceptVendor, city: indent.city }).map((v) => v.id),
+        this.catalogVendorsFor(item, { except: exceptVendor, city: indent.city }).map((v) => v.id),
         { title: `Round 2: ${item.item_name} ${d.remaining} ${item.unit} needed`, body: `First to apply is reviewed first.${tgt(item)}`, tag: `r2-${item.sku_code}` },
       );
     }
@@ -841,7 +926,7 @@ export class Engine {
       if (!vendor || vendor.active === false) throw forbidden('Supplier account is not active');
       const indent = this._requireIndent();
       const item = this._item(indent, String(sku_code || '').toUpperCase());
-      if (!vendor.supplied_skus.includes(item.sku_code) || !this.vendorServesCity(vendor, indent.city)) throw forbidden('This item is not in your supply catalogue');
+      if (!this.carries(vendor, item) || !this.vendorServesCity(vendor, indent.city)) throw forbidden('This item is not in your supply catalogue');
       if (item.round2.status !== 'ACTIVE') throw conflict('Round 2 is not open for this item');
       const d = this.deriveItem(indent, item);
       if (d.remaining <= 0) throw conflict('This item is already covered');
@@ -935,7 +1020,7 @@ export class Engine {
       const item = this._item(indent, sku_code);
       const d = this.deriveItem(indent, item);
       if (d.remaining <= 0) throw conflict('Item is already covered');
-      const targets = this.catalogVendorsFor(item.sku_code, { city: indent.city });
+      const targets = this.catalogVendorsFor(item, { city: indent.city });
       this.notifier.vendors(
         targets.map((v) => v.id),
         { title: `URGENT: ${item.item_name} ${d.remaining} ${item.unit}`, body: `${tgt(item).trim()} ${item.locked_at ? 'Apply in Round 2 now.' : 'Quote now.'}`.trim(), tag: `sos-${item.sku_code}` },

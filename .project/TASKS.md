@@ -1,0 +1,8 @@
+# Tasks
+<!-- One owner per task. Status: todo | doing | blocked | review | done. Move done rows to TASKS-archive.md when >100 rows. -->
+
+| ID | Title | Reqs | Owner | Status |
+|---|---|---|---|---|
+| T-001 | B3 product list import + name/unit catalogue + merged lines + award split | FR-25, FR-26, FR-27, FR-28 | claude | done |
+| T-002 | B1 bulk supplier import | FR-29 | claude | done |
+| T-003 | B2 login-code rate limit per IP | FR-30 | claude | done |

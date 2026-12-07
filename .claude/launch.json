@@ -4,7 +4,7 @@
     {
       "name": "pluckk",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["server/index.js"],
+      "runtimeArgs": ["--env-file-if-exists=.env", "server/index.js"],
       "port": 4000
     }
   ]

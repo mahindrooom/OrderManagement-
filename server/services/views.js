@@ -1,7 +1,7 @@
 // Role-shaped read models. This is the security boundary for BR-02: a supplier view is built
 // field-by-field from scratch, so no competitor rate, quantity or name can leak through the
 // API or the socket (the old build broadcast the full indent with every bid to everyone).
-import { compositeRating, round2, round3 } from '../domain/allocation.js';
+import { compositeRating, round2, round3, splitAwards } from '../domain/allocation.js';
 import { aboveTarget } from './engine.js';
 
 const pct = (a, b) => (b > 0 ? round2((a / b) * 100) : 0);
@@ -59,9 +59,13 @@ export function staffBoard(engine) {
       cost: d.cost,
       best_rate: active.length ? Math.min(...active.map((q) => q.rate)) : null,
       quote_count: active.length,
-      catalogue_vendor_count: engine.catalogVendorsFor(item.sku_code, { city: indent.city }).length,
+      catalogue_vendor_count: engine.catalogVendorsFor(item, { city: indent.city }).length,
+      components: item.components,
       quotes,
-      awards: item.awards.map((a) => ({ ...a, net_qty: round3(a.qty - a.released_qty), above_target: aboveTarget(item, a.rate) })),
+      awards: (() => {
+        const split = splitAwards(item.components, item.awards);
+        return item.awards.map((a) => ({ ...a, net_qty: round3(a.qty - a.released_qty), above_target: aboveTarget(item, a.rate), split: split.get(a.id) }));
+      })(),
       prelock_releases: item.prelock_releases.map((r) => ({ ...r, vendor_name: vendorsById.get(r.vendor_id)?.name })),
       round2: {
         status: item.round2.status,
@@ -164,7 +168,7 @@ export function indentKpis(engine, indent) {
   const quotingVendors = new Set();
   for (const item of indent.items) {
     if (!item.matched) continue;
-    for (const v of engine.catalogVendorsFor(item.sku_code, { city: indent.city })) catalogueVendors.add(v.id);
+    for (const v of engine.catalogVendorsFor(item, { city: indent.city })) catalogueVendors.add(v.id);
     for (const q of item.quotes) quotingVendors.add(q.vendor_id);
   }
   const sum = summarise(engine, indent);
@@ -219,7 +223,7 @@ export function vendorBoard(engine, vendorId) {
         locked_at: item.locked_at,
         arrival_cutoff_ist: item.arrival_cutoff_ist,
         arrival_cutoff_at: item.arrival_cutoff_at,
-        in_catalogue: vendor.supplied_skus.includes(item.sku_code),
+        in_catalogue: engine.carries(vendor, item),
         // Aggregate only — never another supplier's rate, quantity or name.
         remaining_qty: d.remaining,
         covered: d.remaining <= 0,

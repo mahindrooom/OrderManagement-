@@ -1,0 +1,135 @@
+# Order Management — Product Requirements Document (PRD)
+Nov 26, 2026 · @Jatin Rana
+## Overview
+The Pluckk Mandi Procurement Engine turns the nightly 12:30 AM indent into a live, catalogue-filtered bidding pool that awards stock at 5:00 AM by lowest price, then re-opens any shortfall to a Fastest-Finger-First round. It replaces WhatsApp back-and-forth with suppliers and protects the morning fill rate when a vendor backs out while the sourcing team is asleep.
+Problem. Suppliers confirm quantities at night (e.g. 100 kg potato) but message at 5:00 AM that they will supply less or nothing. Nobody sees the message in time, the gap is never re-sourced, and fill rate drops across many SKUs at once.
+Goals
+- Collect quotes (rate + quantity) from every relevant supplier for every indent SKU between 12:30 AM and 5:00 AM.
+- Award quantity automatically at 5:00 AM IST at the lowest total cost, with a rating-based tie-breaker.
+- Surface every release or shortfall instantly, at any hour, and re-open that quantity to other suppliers.
+- Give sourcing a single place to close remaining gaps after 5:00 AM and export the morning PO.
+- Keep each vendor's view 1-to-1: they never see competitor rates or quantities.
+Non-goals (this version)
+- Payments, invoicing and settlement (the Order History screen currently shows sample data only).
+- GRN / receiving at the DC and quality rejection at the gate.
+- Automatic computation of vendor ratings from actual delivery data (ratings are entered manually).
+- Multi-city or multi-DC indents in parallel (one active indent at a time).
+## Users and roles
+Role is assigned from the login email; there are three tiers.
+| Role | Who | Assigned by | Can do |
+| Admin | Fixed allow-list (today: om.mahindroo@pluckk.co.in, admin@pluckk.co.in) | Hard-coded list | Everything Sourcing can, plus edit the SKU Master, edit vendor 4-pillar ratings, run the simulator and reset state |
+| Sourcing | Any other @pluckk.in or @pluckk.co.in email | Email domain | Upload indent, watch live quotes, trigger/close the bidding window, run Round 2 (FFF), accept/reject applications, onboard vendors, edit vendor catalogues, broadcast SOS, export PO |
+| Vendor | Any other email domain | Email domain; linked to a vendor record by email | See only SKUs in own catalogue, submit/adjust quotes before 5:00 AM, apply in Round 2, see awarded orders, report shortfall/release, edit own catalogue |
+Key user flow (nightly cycle) — drawn below.
+nightly procurement cycle · 12:30 AM to morning PO
+A shortfall (amber) can be reported at any hour: before 5:00 AM it re-opens to the live pool; after 5:00 AM it shows up as a gap for Round 2.
+## Functional requirements
+IDs are for traceability to the BRD. Status reflects the current build in the repo.
+| ID | Module | Requirement | Status |
+| FR-01 | Auth | Email login; role derived from email (Admin allow-list, Sourcing by @pluckk.in / @pluckk.co.in, else Vendor) | Built |
+| FR-02 | Auth | Session is per browser tab (sessionStorage); a new tab opens the login page | Built |
+| FR-03 | Auth | Verify identity with OTP or password before granting a role | Gap |
+| FR-04 | SKU Master | Admin maintains SKU code, name, category, unit, benchmark rate, mandi spec, active flag | Built |
+| FR-05 | Indent upload | Sourcing uploads CSV/JSON with sku_code, item_name, category, unit, required_qty, target_rate | Built |
+| FR-06 | Indent upload | Each line is matched to SKU Master; unmatched SKUs are flagged "Pending Master Catalogue Approval" | Built |
+| FR-07 | Vendor catalogue | Vendor, Sourcing and Admin can set which SKUs a vendor supplies (top-right "My Supply Catalogue") | Built |
+| FR-08 | Distribution | A vendor sees only indent lines whose SKU is in their catalogue | Built |
+| FR-09 | Bidding window | Window opens on upload and closes at 5:00 AM IST; vendors submit and adjust rate + quantity any number of times before close | Built |
+| FR-10 | Bidding window | After close, any quote submit or edit is rejected with a "window closed" message | Built |
+| FR-11 | L1 allocation | At close, per SKU: sort active quotes by rate ascending; tie → higher composite rating; tie → earlier timestamp; award greedily until required qty is met | Built |
+| FR-12 | L1 allocation | Admin/Sourcing can run the 5:00 AM allocation manually and re-open the window (testing) | Built |
+| FR-13 | Ratings | Admin edits four pillars (Quality, Price, Fill rate, Delivery time); composite = simple average | Built |
+| FR-14 | Shortfall | A vendor can report a full or partial shortfall at any time with a reason; the quantity returns to the open pool and L1 re-runs | Built |
+| FR-15 | Shortfall | Every release raises a critical alert on the Sourcing console and an SOS to other catalogue-matched vendors | Built |
+| FR-16 | Round 2 (FFF) | After 5:00 AM, Sourcing sees each SKU's target, allocated and shortfall qty, and can re-initiate one or all shortfalls | Built |
+| FR-17 | Round 2 (FFF) | Vendor applications are queued by arrival time (ms precision); Sourcing accepts or rejects each; accepted qty is deducted from the shortfall | Built |
+| FR-18 | Vendor portal | Left menu: Live Bidding, My Orders (allocated), Order History, My Catalogue, Sign out; row-wise menu on mobile | Built |
+| FR-19 | Vendor portal | Order History shows real past indents, delivered qty and payment status | Gap (sample data) |
+| FR-20 | Notifications | Live in-app updates via WebSockets; top banner, chime and vibration on requirement change | Built |
+| FR-21 | Notifications | Web Push (VAPID) to the lock screen when the app is closed; WhatsApp broadcast link from console | Built, needs field validation |
+| FR-22 | Vendor directory | Admin/Sourcing list of all vendors with contact, catalogue, ratings; search; onboard new vendor | Built |
+| FR-23 | PO export | Download CSV per SKU: target rate, avg procured rate, required, fulfilled, awarded suppliers, status | Built |
+| FR-24 | Delivery details | Delivery hub and arrival cut-off per vendor/order (today hard-coded to Turbhe APMC Gate 2, 08:30 AM) | Gap |
+## Data, integrations and non-functional requirements
+Data model (MongoDB Atlas when MONGODB_URI is set; local db.json fallback otherwise)
+| Entity | Key fields |
+| SkuMaster | sku_code (unique), item_name, category, unit, benchmark_rate, mandi_spec, active |
+| Vendor | id, name, email, phone, supplied_skus[], ratings {quality, price, fill_rate, delivery_time} |
+| User | id, email (unique), name, role, isAdmin, isSourcing, vendorId, created_at |
+| Indent | id, title, generated_at, status, unmatched_count, items[] (each with required_qty, target_rate, bids[], allocations[], allocated_qty, remaining_qty, status), bidding_window, fff round |
+| Subscription | endpoint, keys {p256dh, auth}, vendor_id, user_email |
+| Audit log | type, title, message, severity, sku_code, timestamp |
+Interfaces
+- REST: /api/auth/login, /api/vendors (+ /:id/catalog, /:id/ratings), /api/sku-master, /api/upload-indent, /api/state, /api/bidding-window/lock and /reopen, /api/fff/reinitiate, /apply, /review, /api/export-po, /api/notifications/subscribe.
+- Socket.io events: vendor:submit_bid, vendor:backout, admin:broadcast_sos, fff:apply, fff:review; server pushes state:updated, sku:updated, window:status_changed, fff:application_received, notification:sos.
+- Stack: Node.js + Express 5 + Socket.io; React 19 + Vite + Tailwind v4; PWA (manifest + service worker); hosted on Render.
+Non-functional requirements
+| Area | Requirement |
+| Latency | A quote, award or release reaches every open vendor screen in under 2 s |
+| Time | All windows and timestamps run on IST; 5:00 AM close fires within 2 minutes of 05:00 IST |
+| Persistence | No state is lost on refresh, redeploy or instance sleep — MongoDB Atlas is mandatory in production (Render's disk is ephemeral) |
+| Availability | Service must be awake 12:00–06:00 AM IST; Render free tier sleeps after 15 min and cold-starts in 30–50 s, so a paid or always-on plan is needed |
+| Concurrency | One server instance today; scaling to more than one needs a shared Socket.io adapter and DB-level locking on allocations |
+| Security | Vendors cannot read other vendors' quotes via UI or API; role checks enforced server-side, not just in the UI |
+| Mobile | Inputs readable in OS dark mode; works in WhatsApp in-app browser and as an installed PWA on Android and iOS |
+| Audit | Every quote, edit, award, release and FFF decision is logged with user and timestamp |
+## Success metrics, rollout and open questions
+Success metrics (baselines to be pulled from current procurement data before pilot)
+| Metric | Definition | Target |
+| Indent fill rate at 5:00 AM | Allocated qty ÷ required qty, all SKUs | Open question: set after baseline |
+| Final fill rate | Fulfilled qty after Round 2 ÷ required qty | Open question: set after baseline |
+| Shortfall recovery rate | Released qty re-awarded ÷ released qty | Open question |
+| Time to re-source | Release timestamp → replacement accepted | Open question |
+| Procured rate vs target | Avg procured rate ÷ target rate, weighted by qty | Open question |
+| Vendor participation | Vendors quoting ÷ vendors with a matching catalogue | Open question |
+Rollout
+- Pre-pilot hardening: OTP login, MongoDB Atlas, always-on hosting, server-side role checks.
+- Pilot: one city/DC, a small set of high-volume SKUs and the vendors who already supply them; run in parallel with WhatsApp.
+- Review after two weeks of pilot against the metrics above.
+- Expand SKUs and vendors; retire the WhatsApp indent flow for the pilot DC.
+- Multi-DC support and automated ratings.
+Open questions
+- ☐ Should a quote above target rate be capped, flagged, or need Sourcing approval? Today any rate can win if it is L1.
+- ☐ Should composite rating weights differ (e.g. quality weighted higher) instead of a simple average?
+- ☐ How are ratings computed from real data (GRN quality, delivered vs awarded, gate arrival time)?
+- ☐ Is there a minimum order quantity per vendor, or a cap on share per SKU to avoid single-vendor dependence?
+- ☐ Can a vendor release an award after 5:00 AM without penalty, and does it hit their fill-rate rating?
+- ☐ Should Round 2 auto-accept the fastest valid application under a rate ceiling, or always need manual accept?
+- ☐ Is the 12:30 AM – 5:00 AM window fixed, or configurable per city/DC?
+- ☐ Source of the indent: manual upload only, or pulled directly from the system that generates it?
+- ☐ Which delivery hub and arrival cut-off applies per DC?
+## Additions decided 2026-12-05 / 2026-12-07 (plan items B1-B3)
+IDs continue the PRD's FR-01..FR-24 numbering.
+
+### FR-25 Product list import (Traces: BR-02, FR-04)
+- Admin uploads the full inventory export; every row (quantity 0 included) is added to / refreshed in the SKU Master.
+- AC1: Given the Mumbai export (1,687 rows), when imported, then all 1,687 SKU codes exist in the SKU Master.
+- AC2: Re-importing updates name/unit of existing codes and creates no duplicates.
+
+### FR-26 Catalogue by name + unit (Traces: BR-02, FR-07)
+- A supplier sees one option per product name + unit; ticking it links every SKU code with that same name and unit.
+- AC1: Two codes "American Sweet Corn" / ea appear as one option; ticking it gives the supplier both codes.
+- AC2: Same name in different units ("Papaya Raw" ea and gm) appear as two separate options.
+- AC3: A code added later with an existing name + unit is visible to suppliers who carry that name + unit.
+- Note: the catalogue screen is search-first: selected products plus 60 others are listed until the supplier searches (plan B3).
+
+### FR-27 Merged indent lines (Traces: BR-02, FR-08)
+- Indent lines with the same name + unit are shown to suppliers as one line whose quantity is the sum.
+- AC1: AM 6 ea + HZ 8 ea "American Sweet Corn" -> one line, 14 ea.
+- AC2: Same name, different unit -> separate lines. Zero-quantity rows are skipped before merging.
+
+### FR-28 Award split smallest-first (Traces: BR-04, FR-23)
+- Quantity awarded on a merged line is split back to SKU codes, filling the smallest requirement first (ties: file order), across awards in award order. Releases recompute the split on the remaining quantity.
+- AC1: AM 6 + HZ 8, award 10 -> PO lines AM 6, HZ 4.
+- AC2: Award 4 -> AM 4, HZ 0 (no PO line for HZ).
+
+### FR-29 Bulk supplier import (Traces: BR-10, FR-22)
+- Sourcing uploads a CSV (name, email, phone, cities, sku_codes) to onboard or update suppliers and their catalogues in one go.
+- AC1: New emails create suppliers; existing emails update phone, cities and catalogue.
+- AC2: A file with any invalid row (bad email, unknown SKU code, unknown city, staff email, duplicate email) changes nothing and lists every bad row.
+- Note: an empty cities or sku_codes cell leaves the supplier's existing value unchanged (the CSV cannot clear them).
+
+### FR-30 Login-code rate limit (Traces: BR-01, FR-03)
+- Login-code requests and verifications are limited per client IP address, in addition to the per-email throttle.
+- AC1: The 11th request from one IP within 10 minutes is refused with HTTP 429.
+- Deploy: TRUST_PROXY must equal the number of proxies in front of the app (Render = 1; direct = 0), else the IP is wrong or spoofable.

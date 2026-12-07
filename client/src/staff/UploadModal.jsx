@@ -126,7 +126,7 @@ export default function UploadModal({ onClose, settings, replacing }) {
                   {rows.map((r) => (
                     <tr key={r.sku_code} className="border-t border-slate-100">
                       <td className="p-2 font-mono">
-                        {r.sku_code} {!r.matched && <Badge tone="blue">new</Badge>}
+                        {r.components.map((c) => c.sku_code).join(' + ')} {!r.matched && <Badge tone="blue">new</Badge>}
                       </td>
                       <td>{r.item_name}</td>
                       <td className="tnum text-right">{qty(r.required_qty, r.unit)}</td>

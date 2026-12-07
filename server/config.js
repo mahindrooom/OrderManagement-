@@ -33,6 +33,9 @@ export const config = {
   otpTtlMinutes: 10,
   otpMaxAttempts: 5,
   otpResendSeconds: 30,
+  otpIpLimit: Number(process.env.OTP_IP_LIMIT || 10), // FR-30: per IP per window, per route
+  otpIpWindowMs: 10 * 60_000,
+  trustProxy: Number(process.env.TRUST_PROXY || 0), // proxy hops in front of the app; 0 = direct
   // In dev the OTP is returned in the API response so you can test without an SMTP server.
   // Never enable this in production.
   otpDevEcho: process.env.OTP_DEV_ECHO ? process.env.OTP_DEV_ECHO === 'true' : !isProd,

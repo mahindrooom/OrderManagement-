@@ -34,6 +34,11 @@ class BaseStore {
     await this._persist(col, doc);
     return doc;
   }
+  /** Many docs in one write (1,700-row product imports would take minutes one by one on Atlas). */
+  async putMany(col, docs) {
+    for (const d of docs) this.cache[col].set(d.id, d);
+    if (docs.length) await this._persistMany(col, docs);
+  }
   async remove(col, id) {
     this.cache[col].delete(id);
     await this._delete(col, id);
@@ -76,6 +81,9 @@ class JsonStore extends BaseStore {
     return this._scheduleFlush();
   }
   _delete() {
+    return this._scheduleFlush();
+  }
+  _persistMany() {
     return this._scheduleFlush();
   }
   _appendAudit(entry) {
@@ -150,6 +158,9 @@ class MongoStore extends BaseStore {
   }
   _delete(col, id) {
     return this.db.collection(col).deleteOne({ _id: id });
+  }
+  _persistMany(col, docs) {
+    return this.db.collection(col).bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d.id }, replacement: { ...d, _id: d.id }, upsert: true } })));
   }
   _appendAudit(entry) {
     return this.auditCol.insertOne({ ...entry, _id: entry.id });

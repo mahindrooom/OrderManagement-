@@ -58,3 +58,26 @@ export function allocate(requiredQty, quotes, ratingOf) {
   });
   return { lines, allocated: round3(requiredQty - remaining), remaining, cost: round2(cost) };
 }
+
+/**
+ * FR-28 / D-002: split each award's net quantity back to a merged line's SKU codes,
+ * smallest requirement first (ties: file order), awards taken in award order.
+ * @returns Map awardId -> [{ sku_code, qty }] (only qty > 0)
+ */
+export function splitAwards(components, awards) {
+  const order = components.map((c, i) => ({ ...c, i, left: c.required_qty })).sort((a, b) => a.required_qty - b.required_qty || a.i - b.i);
+  const out = new Map();
+  for (const a of awards) {
+    let q = round3(a.qty - a.released_qty);
+    const parts = [];
+    for (const c of order) {
+      const take = round3(Math.min(q, c.left));
+      if (take <= 0) continue;
+      parts.push({ sku_code: c.sku_code, qty: take });
+      c.left = round3(c.left - take);
+      q = round3(q - take);
+    }
+    out.set(a.id, parts);
+  }
+  return out;
+}
