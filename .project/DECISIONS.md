@@ -31,3 +31,9 @@
 - Rejected: onboarding the Gmail as staff via the domain list (would grant Sourcing to every gmail.com address).
 - Affects: FR-01, FR-03 AC6
 
+
+## D-006 Demo logins with a shared passcode until Google sign-in is set up - 2026-12-07 - Accepted
+- Context: owner needs to test and demo the live portal before the Google OAuth client exists.
+- Decision: DEMO_LOGINS (fixed emails) + DEMO_PASSWORD (shared passcode, set in Render); login page shows one button per account. Off when DEMO_PASSWORD is empty.
+- Rejected: passwordless buttons (public URL + real Atlas data = anyone could act as admin).
+- Affects: FR-31, T-006

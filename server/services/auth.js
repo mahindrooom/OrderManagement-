@@ -86,6 +86,16 @@ export class Auth {
     return this._startSession(email, 'email code');
   }
 
+  /** FR-31 (D-006): fixed demo account + shared passcode, until Google sign-in is set up. */
+  async loginDemo(rawEmail, password) {
+    if (!this.cfg.demoPassword) throw new AppError(403, 'Demo login is turned off.');
+    const email = String(rawEmail || '').trim().toLowerCase();
+    const digest = (x) => crypto.createHash('sha256').update(String(x || '')).digest();
+    const ok = crypto.timingSafeEqual(digest(password), digest(this.cfg.demoPassword));
+    if (!ok || !this.cfg.demoLogins.includes(email)) throw new AppError(401, 'Wrong demo account or passcode.');
+    return this._startSession(email, 'demo login');
+  }
+
   /** FR-03 (D-004): sign in with a Google ID token that we verify ourselves (no Google library). */
   async loginWithGoogle(credential) {
     if (!this.cfg.googleClientId) throw new AppError(503, 'Google sign-in is not configured (GOOGLE_CLIENT_ID).');

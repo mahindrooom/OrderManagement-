@@ -79,7 +79,7 @@ test('FR-03 AC3: an onboarded but deactivated supplier is refused', async (t) =>
 
 test('FR-03 AC4: email-code login is offered only when codes can be delivered', async (t) => {
   const off = await boot(t);
-  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, email_login: false });
+  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, email_login: false, demo_logins: [] });
   const dev = await boot(t, { otpDevEcho: true });
   assert.equal((await (await fetch(`${dev.base}/auth/config`)).json()).email_login, true);
   const smtp = await boot(t, { smtp: { url: 'smtps://x%40y.z:p@smtp.example.com:465' } });
@@ -100,6 +100,33 @@ test('FR-01 (D-005): a named Gmail in SOURCING_EMAILS gets Sourcing without a Wo
   assert.equal(r.status, 200);
   assert.equal(r.body.user.role, 'SOURCING');
   assert.equal((await login(idToken({ email: 'someone.else@gmail.com', sub: 'g-x' }))).status, 403, 'other Gmail stays a non-onboarded supplier');
+});
+
+test('FR-31 AC1/AC2/AC3: demo accounts need the shared passcode; off without one', async (t) => {
+  const demo = { demoLogins: ['om.mahindroo@pluckk.co.in', 'om.mahindroo16@gmail.com', 'mahindrooom@gmail.com'], sourcingEmails: ['om.mahindroo16@gmail.com'], demoPassword: 'mandi-2026' };
+  const { ctx, base } = await boot(t, demo);
+  await ctx.engine.onboardVendor({ id: 'a', email: 'om.mahindroo@pluckk.co.in', role: 'ADMIN' }, { name: 'Om Test Supplier', email: 'mahindrooom@gmail.com' });
+  const post = async (body) => {
+    const r = await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  const cfg = await (await fetch(`${base}/auth/config`)).json();
+  assert.deepEqual(cfg.demo_logins.map((d) => d.role), ['ADMIN', 'SOURCING', 'VENDOR']);
+  for (const [email, role] of [['om.mahindroo@pluckk.co.in', 'ADMIN'], ['om.mahindroo16@gmail.com', 'SOURCING'], ['mahindrooom@gmail.com', 'VENDOR']])
+    assert.equal((await post({ email, password: 'mandi-2026' })).body.user.role, role, `AC1 ${email}`);
+  assert.equal((await post({ email: 'om.mahindroo@pluckk.co.in', password: 'guess' })).status, 401, 'AC2 wrong passcode');
+  assert.equal((await post({ email: 'desk@pluckk.in', password: 'mandi-2026' })).status, 401, 'AC2 email not in the demo list');
+  const off = await boot(t, { ...demo, demoPassword: '' });
+  assert.deepEqual((await (await fetch(`${off.base}/auth/config`)).json()).demo_logins, [], 'AC3 no buttons');
+  const r = await fetch(`${off.base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'om.mahindroo@pluckk.co.in', password: '' }) });
+  assert.equal(r.status, 403, 'AC3 refused');
+});
+
+test('FR-31 AC2: wrong demo passcodes count toward the per-IP limit', async (t) => {
+  const { base } = await boot(t, { demoLogins: ['om.mahindroo@pluckk.co.in'], demoPassword: 'mandi-2026', otpIpLimit: 3 });
+  const codes = [];
+  for (let i = 0; i < 4; i++) codes.push((await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'om.mahindroo@pluckk.co.in', password: `x${i}` }) })).status);
+  assert.deepEqual(codes, [401, 401, 401, 429]);
 });
 
 test('FR-03 AC6: a staff email is accepted only from that domain\'s Google Workspace (hd)', async (t) => {

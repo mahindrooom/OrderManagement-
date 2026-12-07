@@ -6,7 +6,7 @@ import multer from 'multer';
 import { AppError } from '../services/engine.js';
 import { readIndentFile, validateIndentRows, normaliseKeys, groupKey } from '../domain/indentParse.js';
 import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
-import { publicUser } from '../services/auth.js';
+import { publicUser, resolveRole } from '../services/auth.js';
 import { round2, round3, splitAwards } from '../domain/allocation.js';
 
 const STAFF = ['ADMIN', 'SOURCING'];
@@ -59,7 +59,12 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   // ---------------------------------------------------------------- auth
   r.post('/auth/request-otp', ipLimit, wrap((req) => auth.requestOtp(req.body?.email)));
   // FR-03 AC4: the login screen asks which methods exist; email codes only when they can be delivered.
-  r.get('/auth/config', wrap(() => ({ google_client_id: cfg.googleClientId || null, email_login: emailLogin })));
+  r.get('/auth/config', wrap(() => ({
+    google_client_id: cfg.googleClientId || null,
+    email_login: emailLogin,
+    demo_logins: cfg.demoPassword ? cfg.demoLogins.map((email) => ({ email, role: resolveRole(email, cfg) })) : [],
+  })));
+  r.post('/auth/demo', ipLimit, wrap((req) => auth.loginDemo(req.body?.email, req.body?.password)));
   r.post('/auth/google', wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
