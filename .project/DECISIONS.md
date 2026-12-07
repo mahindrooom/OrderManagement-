@@ -18,3 +18,9 @@
 - Decision: render.yaml uses `plan: free` for team testing (owner: Om); switch to `0.5c-512mb` only on his say.
 - Rejected: paid now (owner's call); free for the supplier pilot (sleeping server misses the cut-off).
 - Affects: T-004, NFR Availability
+
+## D-004 Sign in with Google replaces email codes - 2026-12-07 - Accepted
+- Context: email codes need an SMTP mailbox that only the Workspace admin can set up; owner wants no OTP setup.
+- Decision: Google sign-in is the login (owner: Om). Email-code login stays in code but is shown only when SMTP_URL is set (or in dev).
+- Accepted costs: every supplier needs a Google account (onboard with that email); in-app webviews (WhatsApp) are blocked by Google, so links must open in Chrome/Safari.
+- Affects: FR-03, FR-30, T-005

@@ -1,9 +1,49 @@
-import { useState } from 'react';
-import { Mail, KeyRound, ArrowLeft } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Mail, KeyRound, ArrowLeft, ExternalLink } from 'lucide-react';
 import { api, session } from './api.js';
 import { Button, Field, inputCls } from './ui.jsx';
 
+// Google blocks sign-in inside Android/iOS in-app webviews (WhatsApp, Instagram, Facebook...).
+const IN_APP_BROWSER = /\bwv\b|WhatsApp|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
+
+/** FR-03 (D-004): Google Identity Services button; the ID token is verified by our server. */
+function GoogleButton({ clientId, onLogin, onError }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const render = () => {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        use_fedcm_for_button: true,
+        callback: async ({ credential }) => {
+          try {
+            const r = await api('/auth/google', { method: 'POST', body: { credential } });
+            session.set(r);
+            onLogin(r);
+          } catch (e) {
+            onError(e.message);
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(box.current, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+    };
+    if (window.google?.accounts?.id) return render();
+    let script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (!script) {
+      script = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true });
+      document.head.appendChild(script);
+    }
+    script.addEventListener('load', render);
+    script.addEventListener('error', () => onError('Could not load Google sign-in. Check your connection and reload.'));
+    return () => script.removeEventListener('load', render);
+  }, [clientId, onLogin, onError]);
+  return <div ref={box} className="flex min-h-11 justify-center" />;
+}
+
 export default function Login({ onLogin }) {
+  const [methods, setMethods] = useState(null);
+  useEffect(() => {
+    api('/auth/config').then(setMethods, () => setError('Could not reach the server. Check your connection and reload.'));
+  }, []);
   const [step, setStep] = useState('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -48,8 +88,25 @@ export default function Login({ onLogin }) {
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Pluckk Procurement</h1>
           <p className="mt-1 text-sm text-slate-600">Nightly mandi indent, quotes and orders</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          {step === 'email' ? (
+        <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {!methods && <p className="text-center text-sm text-slate-500">Loading…</p>}
+          {methods?.google_client_id && (
+            <div className="space-y-3">
+              <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={setError} />
+              <p className="text-center text-xs text-slate-500">Pluckk staff: your @pluckk Google account. Suppliers: the Google account Pluckk registered for you.</p>
+              {IN_APP_BROWSER && (
+                <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <ExternalLink className="size-4 shrink-0" />
+                  <span>Google sign-in does not work inside WhatsApp or other in-app browsers. Open this link in Chrome (Android: ⋮ → Open in Chrome) or Safari (iPhone: Share → Open in Safari).</span>
+                </p>
+              )}
+            </div>
+          )}
+          {methods && !methods.google_client_id && !methods.email_login && (
+            <p className="text-center text-sm text-red-700">Sign-in is not set up yet. An admin must set GOOGLE_CLIENT_ID.</p>
+          )}
+          {methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
+          {!methods?.email_login ? null : step === 'email' ? (
             <form onSubmit={request} className="space-y-4">
               <Field label="Email" hint="Pluckk staff: use your @pluckk.in / @pluckk.co.in email. Suppliers: the email Pluckk registered for you.">
                 <div className="relative">

@@ -11,7 +11,7 @@ import { buildRouter } from './http/routes.js';
 import { attachRealtime } from './realtime.js';
 import { seed } from './seed.js';
 
-export async function createApp(cfg, { clock, log = console } = {}) {
+export async function createApp(cfg, { clock, log = console, fetchJwks } = {}) {
   const store = await createStore(cfg);
   await seed(store, { demo: cfg.demoMode });
 
@@ -19,7 +19,7 @@ export async function createApp(cfg, { clock, log = console } = {}) {
   const engine = new Engine({ store, notifier, clock, log });
   const mailer = new Mailer(cfg);
   const hasMail = await mailer.init();
-  const auth = new Auth({ store, cfg, mailer: hasMail ? mailer : null, engine, log });
+  const auth = new Auth({ store, cfg, mailer: hasMail ? mailer : null, engine, log, ...(fetchJwks ? { fetchJwks } : {}) });
   await auth.init();
   await notifier.init();
   await engine.migrate();
@@ -39,7 +39,7 @@ export async function createApp(cfg, { clock, log = console } = {}) {
     res.setHeader('Referrer-Policy', 'same-origin');
     next();
   });
-  app.use('/api', buildRouter({ engine, auth, notifier, store, cfg }));
+  app.use('/api', buildRouter({ engine, auth, notifier, store, cfg, emailLogin: hasMail || cfg.otpDevEcho }));
 
   const dist = path.join(cfg.rootDir, 'client', 'dist');
   if (fs.existsSync(dist)) {

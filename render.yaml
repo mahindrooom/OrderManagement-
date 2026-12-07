@@ -21,7 +21,9 @@ services:
         sync: false
       - key: MONGODB_DB
         value: pluckk_procurement
-      - key: SMTP_URL
+      - key: GOOGLE_CLIENT_ID # Sign in with Google (D-004); not a secret
+        sync: false
+      - key: SMTP_URL # optional: only enables the email-code login
         sync: false
       - key: SMTP_FROM
         sync: false

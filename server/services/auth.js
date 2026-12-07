@@ -15,13 +15,14 @@ export function resolveRole(email, cfg) {
 const hash = (secret, email, code) => crypto.createHmac('sha256', secret).update(`${email}:${code}`).digest('hex');
 
 export class Auth {
-  constructor({ store, cfg, mailer, engine, log = console }) {
+  constructor({ store, cfg, mailer, engine, log = console, fetchJwks = fetchGoogleJwks }) {
     this.store = store;
     this.cfg = cfg;
     this.mailer = mailer;
     this.engine = engine;
     this.log = log;
     this.secret = cfg.jwtSecret;
+    this.fetchJwks = fetchJwks;
   }
 
   async init() {
@@ -81,13 +82,57 @@ export class Auth {
       throw new AppError(401, 'Incorrect code');
     }
     await this.store.remove('otps', email);
+    return this._startSession(email, 'email code');
+  }
 
+  /** FR-03 (D-004): sign in with a Google ID token that we verify ourselves (no Google library). */
+  async loginWithGoogle(credential) {
+    if (!this.cfg.googleClientId) throw new AppError(503, 'Google sign-in is not configured (GOOGLE_CLIENT_ID).');
+    const raw = String(credential || '');
+    const header = jwt.decode(raw, { complete: true })?.header;
+    let jwk = header && (await this._googleKeys()).find((k) => k.kid === header.kid);
+    if (header && !jwk) jwk = (await this._googleKeys(true)).find((k) => k.kid === header.kid);
+    if (!jwk) throw new AppError(401, 'Google sign-in failed. Please try again.');
+    let claims;
+    try {
+      claims = jwt.verify(raw, crypto.createPublicKey({ key: jwk, format: 'jwk' }), {
+        algorithms: ['RS256'],
+        audience: this.cfg.googleClientId,
+        issuer: ['accounts.google.com', 'https://accounts.google.com'],
+      });
+    } catch {
+      throw new AppError(401, 'Google sign-in failed. Please try again.');
+    }
+    // The role comes from the email, so only an email Google has verified may be used.
+    if (claims.email_verified !== true || !claims.email) throw new AppError(401, 'This Google account has no verified email.');
+    const email = String(claims.email).toLowerCase();
+    // Staff roles come from the email domain, so require Google's Workspace claim for that domain:
+    // a personal Google account can carry a verified @pluckk address without being a Workspace user.
+    if (resolveRole(email, this.cfg) !== 'VENDOR' && claims.hd !== email.split('@')[1])
+      throw new AppError(403, 'Use your Pluckk Google Workspace account to sign in.');
+    const existing = this.store.find('users', (u) => u.email === email);
+    if (existing?.google_sub && existing.google_sub !== claims.sub) throw new AppError(403, 'This email is linked to a different Google account.');
+    return this._startSession(email, 'google', { google_sub: claims.sub });
+  }
+
+  /** Google's signing keys (JWK), cached for as long as Google's Cache-Control allows. */
+  async _googleKeys(force = false) {
+    if (!force && this._jwks && Date.now() < this._jwks.until) return this._jwks.keys;
+    const { keys, maxAge } = await this.fetchJwks();
+    this._jwks = { keys, until: Date.now() + maxAge * 1000 };
+    return keys;
+  }
+
+  async _startSession(email, via, extra = {}) {
     const role = resolveRole(email, this.cfg);
     let user = this.store.find('users', (u) => u.email === email);
     const vendor = role === 'VENDOR' ? this.store.find('vendors', (v) => v.email === email) : null;
-    if (role === 'VENDOR' && !vendor) throw new AppError(403, 'Supplier account not found');
+    if (role === 'VENDOR' && (!vendor || vendor.active === false))
+      throw new AppError(403, 'This email is not registered as a Pluckk supplier. Ask the Pluckk sourcing team to onboard you.');
     const now = new Date().toISOString();
     user = {
+      ...(user || {}),
+      ...extra,
       id: user?.id || newId('u'),
       email,
       name: user?.name || vendor?.name || email.split('@')[0],
@@ -97,7 +142,7 @@ export class Auth {
       last_login_at: now,
     };
     await this.store.put('users', user);
-    await this.engine.audit(user, 'LOGIN', { title: `${role.toLowerCase()} login: ${email}` });
+    await this.engine.audit(user, 'LOGIN', { title: `${role.toLowerCase()} login (${via}): ${email}` });
     const token = jwt.sign({ sub: user.id }, this.secret, { expiresIn: `${this.cfg.sessionHours}h` });
     return { token, user: publicUser(user) };
   }
@@ -120,6 +165,13 @@ export class Auth {
       return null;
     }
   }
+}
+
+async function fetchGoogleJwks() {
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/certs', { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!res?.ok) throw new AppError(503, 'Could not reach Google to check the sign-in. Try again.');
+  const maxAge = Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') || '')?.[1] || 3600);
+  return { keys: (await res.json()).keys || [], maxAge };
 }
 
 export const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, vendor_id: u.vendor_id || null });

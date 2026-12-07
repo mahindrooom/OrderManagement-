@@ -40,6 +40,9 @@ export const config = {
   // Never enable this in production.
   otpDevEcho: process.env.OTP_DEV_ECHO ? process.env.OTP_DEV_ECHO === 'true' : !isProd,
 
+  // Sign in with Google (D-004): OAuth client ID from Google Cloud Console; not a secret.
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+
   smtp: {
     url: process.env.SMTP_URL || '', // e.g. smtps://user:pass@smtp.gmail.com:465
     from: process.env.SMTP_FROM || 'Pluckk Procurement <no-reply@pluckk.in>',

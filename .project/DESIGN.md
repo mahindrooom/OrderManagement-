@@ -25,3 +25,10 @@
 ### DS-004 Login-code limit per IP
 - Implements: FR-30
 - `ipLimit` in routes.js: in-memory, per route + req.ip, OTP_IP_LIMIT per 10 min. req.ip honours X-Forwarded-For only when TRUST_PROXY > 0.
+
+### DS-005 Sign in with Google
+- Implements: FR-03 (revised)
+- Decisions: D-004
+- Client: Google Identity Services button (`client/src/Login.jsx:GoogleButton`, FedCM) -> POST /api/auth/google {credential}.
+- Server: `auth.js:loginWithGoogle` verifies RS256 against Google JWKS (cached by Cache-Control, one refetch on unknown kid, 8 s timeout), aud/iss/exp, email_verified; staff emails also need `hd` = email domain; pins `google_sub` per user; then `_startSession` (shared with email codes).
+- GET /api/auth/config -> { google_client_id, email_login } (email_login = SMTP started || dev mode). /auth/google has no per-IP cap (no email sent; shared mobile IPs).

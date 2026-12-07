@@ -7,3 +7,4 @@
 | T-002 | B1 bulk supplier import | FR-29 | claude | done |
 | T-003 | B2 login-code rate limit per IP | FR-30 | claude | done |
 | T-004 | Render deploy prep: blueprint, production build fix, proxy check | FR-30, NFR Availability | claude | review |
+| T-005 | Sign in with Google (email codes only when SMTP set) | FR-03 | claude | done |
