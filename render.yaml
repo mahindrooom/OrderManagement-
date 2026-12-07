@@ -7,7 +7,9 @@ services:
     repo: https://github.com/mahindrooom/OrderManagement-
     branch: main
     region: singapore # closest region to India in Render's list
-    plan: 0.5c-512mb # first paid (always-on) web plan in Render's table; check the price in the dashboard
+    # Free for team testing only (D-003): it sleeps when idle, so the 05:00 award and alerts run late.
+    # Before the supplier pilot change to 0.5c-512mb (first paid, always-on plan in Render's table).
+    plan: free
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health

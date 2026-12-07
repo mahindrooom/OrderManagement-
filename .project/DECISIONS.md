@@ -12,3 +12,9 @@
 - Decision: fill codes smallest required qty first, ties in file order, across awards in award order (owner: Om).
 - Rejected: proportional (fractional `ea`), largest first.
 - Affects: FR-28
+
+## D-003 Render free plan until the owner says otherwise - 2026-12-07 - Accepted
+- Context: the paid always-on instance costs money; pilot needs always-on for 05:00 cut-offs and alerts.
+- Decision: render.yaml uses `plan: free` for team testing (owner: Om); switch to `0.5c-512mb` only on his say.
+- Rejected: paid now (owner's call); free for the supplier pilot (sleeping server misses the cut-off).
+- Affects: T-004, NFR Availability
