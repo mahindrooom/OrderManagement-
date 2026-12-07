@@ -1,0 +1,38 @@
+# Render Blueprint: one always-on Node web service (field names from render.com/docs/blueprint-spec, checked 2026-12-07).
+# Secrets marked `sync: false` are typed into the Render dashboard when the Blueprint is created; they never live in git.
+services:
+  - type: web
+    runtime: node
+    name: pluckk-procurement
+    repo: https://github.com/mahindrooom/OrderManagement-
+    branch: main
+    region: singapore # closest region to India in Render's list
+    plan: 0.5c-512mb # first paid (always-on) web plan in Render's table; check the price in the dashboard
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: pluckk_procurement
+      - key: SMTP_URL
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: OTP_DEV_ECHO
+        value: 'false'
+      - key: DEMO_MODE
+        value: 'false'
+      - key: ADMIN_EMAILS
+        value: om.mahindroo@pluckk.co.in,admin@pluckk.co.in
+      - key: JWT_SECRET
+        generateValue: true
+      # Proxies in front of the app. Render does not document its hop count: after the first deploy open
+      # https://<your-app>/api/health from a phone; client_ip must equal that phone's public IP. If it shows a
+      # Render/Cloudflare address instead, raise this by 1 and check again.
+      - key: TRUST_PROXY
+        value: '1'

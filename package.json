@@ -12,7 +12,7 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev:server": "node --env-file-if-exists=.env --watch server/index.js",
     "dev:client": "npm --prefix client run dev",
-    "build": "npm install && npm --prefix client install && npm --prefix client run build",
+    "build": "npm install && npm --prefix client install --include=dev && npm --prefix client run build",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {

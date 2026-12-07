@@ -20,7 +20,8 @@
 - `test/` - node:test unit + end-to-end (JSON + in-memory MongoDB)
 
 ## Commands (verified 2026-12-04)
-- Install + build client: `npm run build`
+- Install + build client: `npm run build` (works with NODE_ENV=production)
+- Deploy: Render Blueprint `render.yaml` (main branch); TRUST_PROXY must match proxy hops (check /api/health client_ip)
 - Run: `npm start` (reads .env)
 - Test: `npm test` (set SKIP_MONGO_TEST=1 to skip the MongoDB variant)
 

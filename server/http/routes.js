@@ -61,7 +61,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
 
-  r.get('/health', wrap(() => ({ ok: true, store: store.kind, time: new Date().toISOString() })));
+  // client_ip + forwarded_hops let the deployer check TRUST_PROXY: client_ip must be the caller's own public IP (FR-30).
+  r.get('/health', wrap((req) => ({ ok: true, store: store.kind, time: new Date().toISOString(), client_ip: req.ip, forwarded_hops: String(req.headers['x-forwarded-for'] || '').split(',').filter((s) => s.trim()).length })));
 
   // ---------------------------------------------------------------- shared reads
   r.get('/sku-master', anyone, wrap((req) => {
