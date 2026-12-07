@@ -25,7 +25,8 @@ export const config = {
   sourcingEmails: list(process.env.SOURCING_EMAILS, ''),
   // D-006 / FR-31: fixed demo accounts, usable only with the shared DEMO_PASSWORD (off when empty).
   demoLogins: list(process.env.DEMO_LOGINS, ''),
-  demoPassword: process.env.DEMO_PASSWORD || '',
+  // Fewer than 8 characters (after trimming) counts as unset: one shared passcode grants Admin on a public site.
+  demoPassword: (process.env.DEMO_PASSWORD || '').trim().length >= 8 ? process.env.DEMO_PASSWORD.trim() : '',
 
   // Storage: MongoDB when MONGODB_URI is set (mandatory in production), else a local JSON file.
   mongoUri: process.env.MONGODB_URI || '',

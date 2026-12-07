@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import jwt from 'jsonwebtoken';
+import { execFileSync } from 'node:child_process';
 import { config } from '../server/config.js';
 import { createApp } from '../server/app.js';
 
@@ -120,6 +121,16 @@ test('FR-31 AC1/AC2/AC3: demo accounts need the shared passcode; off without one
   assert.deepEqual((await (await fetch(`${off.base}/auth/config`)).json()).demo_logins, [], 'AC3 no buttons');
   const r = await fetch(`${off.base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'om.mahindroo@pluckk.co.in', password: '' }) });
   assert.equal(r.status, 403, 'AC3 refused');
+});
+
+test('FR-31 AC3: a blank or short DEMO_PASSWORD keeps demo logins off; a non-onboarded supplier is refused', async (t) => {
+  const run = (env) => execFileSync(process.execPath, ['-e', "import('./server/config.js').then((m) => process.stdout.write(JSON.stringify(m.config.demoPassword)))"], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  assert.equal(run({ DEMO_PASSWORD: '   ' }), '""');
+  assert.equal(run({ DEMO_PASSWORD: 'short7!' }), '""');
+  assert.equal(run({ DEMO_PASSWORD: '  mandi-2026  ' }), '"mandi-2026"');
+  const { base } = await boot(t, { demoLogins: ['mahindrooom@gmail.com'], demoPassword: 'mandi-2026' });
+  const r = await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'mahindrooom@gmail.com', password: 'mandi-2026' }) });
+  assert.equal(r.status, 403, 'supplier demo account not onboarded yet');
 });
 
 test('FR-31 AC2: wrong demo passcodes count toward the per-IP limit', async (t) => {

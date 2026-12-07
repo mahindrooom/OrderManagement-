@@ -26,6 +26,7 @@ export async function createApp(cfg, { clock, log = console, fetchJwks } = {}) {
 
   if (cfg.isProd && !cfg.mongoUri) log.warn('[boot] Production without MONGODB_URI: data will be lost when the host restarts its disk.');
   if (cfg.isProd && cfg.otpDevEcho) log.warn('[boot] OTP_DEV_ECHO is on in production — login codes are returned to the browser. Turn it off.');
+  if ((process.env.DEMO_PASSWORD || '').trim() && !cfg.demoPassword) log.warn('[boot] DEMO_PASSWORD is shorter than 8 characters: demo logins stay off.');
   if (!hasMail) log.info(`[boot] SMTP not configured. ${cfg.otpDevEcho ? 'Login codes are shown on screen (dev mode).' : 'Logins will fail until SMTP_URL is set.'}`);
 
   const app = express();
