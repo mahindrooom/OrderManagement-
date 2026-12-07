@@ -37,3 +37,9 @@
 - Decision: DEMO_LOGINS (fixed emails) + DEMO_PASSWORD (shared passcode, set in Render); login page shows one button per account. Off when DEMO_PASSWORD is empty.
 - Rejected: passwordless buttons (public URL + real Atlas data = anyone could act as admin).
 - Affects: FR-31, T-006
+
+## D-007 Unknown suppliers apply; staff approve - 2026-12-07 - Accepted
+- Context: with Google sign-in, unknown supplier emails were simply refused; owner wants a self-service application.
+- Decision: an unknown non-staff Google account gets a 30-min signed apply pass; it submits an application (name, contact, phone, cities, what they supply, notes); Sourcing/Admin approve (creates an active supplier) or reject with a reason. Catalogue is set after approval (My catalogue).
+- Rejected: free signup without review (BR-01/BR-02: suppliers are onboarded by Pluckk).
+- Affects: FR-32, FR-03 AC3, FR-29

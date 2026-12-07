@@ -124,7 +124,31 @@ export class Auth {
       throw new AppError(403, 'Use your Pluckk Google Workspace account to sign in.');
     const existing = this.store.find('users', (u) => u.email === email);
     if (existing?.google_sub && existing.google_sub !== claims.sub) throw new AppError(403, 'This email is linked to a different Google account.');
+    const isUnknownSupplier = resolveRole(email, this.cfg) === 'VENDOR' && !this.store.find('vendors', (v) => v.email === email);
+    if (isUnknownSupplier) throw this._applicationState(email, claims.sub);
     return this._startSession(email, 'google', { google_sub: claims.sub });
+  }
+
+  /** FR-32: what an unknown supplier sees after Google sign-in (no session is created). */
+  _applicationState(email, sub) {
+    const app = this.engine.latestApplication(email);
+    if (app?.status === 'PENDING')
+      return new AppError(403, 'Your supplier application is being reviewed by Pluckk. You can sign in once it is approved.', { application: { status: 'PENDING', name: app.name, submitted_at: app.created_at } });
+    const pass = jwt.sign({ purpose: 'apply', email, sub }, this.secret, { expiresIn: '30m' });
+    const rejected = app?.status === 'REJECTED' ? { previous: { status: 'REJECTED', reason: app.review_note } } : {};
+    return new AppError(403, 'This Google account is not a Pluckk supplier yet. Fill in the application to request access.', { application: { status: 'NONE', email, apply_token: pass, ...rejected } });
+  }
+
+  /** FR-32 AC2: the apply pass proves the email was verified by Google moments ago. */
+  submitApplication(applyToken, form) {
+    let claims;
+    try {
+      claims = jwt.verify(String(applyToken || ''), this.secret);
+    } catch {
+      throw new AppError(401, 'This application link has expired. Sign in with Google again.');
+    }
+    if (claims.purpose !== 'apply') throw new AppError(401, 'This application link has expired. Sign in with Google again.');
+    return this.engine.submitApplication(claims.email, claims.sub, form || {});
   }
 
   /** Google's signing keys (JWK), cached for as long as Google's Cache-Control allows. */
@@ -163,7 +187,8 @@ export class Auth {
   userFromToken(token) {
     if (!token) return null;
     try {
-      const { sub } = jwt.verify(token, this.secret);
+      const { sub, purpose } = jwt.verify(token, this.secret);
+      if (purpose) return null; // an apply pass (FR-32) is never a session
       const user = this.store.get('users', sub);
       if (!user) return null;
       const role = resolveRole(user.email, this.cfg);

@@ -32,7 +32,8 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && s?.token) onUnauthorized();
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  // Keep the response body on the error: some refusals carry data the screen needs (FR-32 application state).
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { data, status: res.status });
   return data;
 }
 

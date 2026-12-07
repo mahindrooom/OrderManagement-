@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mail, KeyRound, ArrowLeft, ExternalLink } from 'lucide-react';
 import { api, session } from './api.js';
 import { Button, Field, inputCls } from './ui.jsx';
@@ -20,7 +20,7 @@ function GoogleButton({ clientId, onLogin, onError }) {
             session.set(r);
             onLogin(r);
           } catch (e) {
-            onError(e.message);
+            onError(e.message, e.data);
           }
         },
       });
@@ -40,6 +40,86 @@ function GoogleButton({ clientId, onLogin, onError }) {
 }
 
 const ROLE_LABEL = { ADMIN: 'Admin', SOURCING: 'Sourcing', VENDOR: 'Supplier' };
+
+/** FR-32 (D-007): an unknown supplier's Google sign-in opens this form; a pending one sees its status. */
+function SupplierApplication({ application, cities, onDone }) {
+  const [f, setF] = useState({ name: '', contact_person: '', phone: '', cities: cities.length === 1 ? [cities[0]] : [], supplies: '', notes: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [sent, setSent] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  if (application.status === 'PENDING' || sent)
+    return (
+      <div className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-900">
+        <div className="font-bold">{sent ? 'Application received' : 'Your application is being reviewed'}</div>
+        <p>{sent ? 'Pluckk sourcing will review it.' : `Submitted ${new Date(application.submitted_at).toLocaleDateString('en-IN')}.`} Once approved, sign in with the same Google account.</p>
+        <button className="font-semibold text-brand-700 underline" onClick={onDone}>
+          Back to sign-in
+        </button>
+      </div>
+    );
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/auth/apply', { method: 'POST', body: { apply_token: application.apply_token, form: f } });
+      setSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div>
+        <div className="font-bold text-slate-900">Apply to supply Pluckk</div>
+        <p className="text-xs text-slate-500">{application.email} is not a Pluckk supplier yet. Pluckk sourcing reviews every application.</p>
+      </div>
+      {application.previous?.status === 'REJECTED' && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          Your last application was not approved: {application.previous.reason}
+        </p>
+      )}
+      <Field label="Business name *">
+        <input className={inputCls} required value={f.name} onChange={set('name')} />
+      </Field>
+      <Field label="Contact person">
+        <input className={inputCls} value={f.contact_person} onChange={set('contact_person')} />
+      </Field>
+      <Field label="Phone (WhatsApp) *">
+        <input className={inputCls} type="tel" required value={f.phone} onChange={set('phone')} placeholder="+91…" />
+      </Field>
+      {cities.length > 1 && (
+        <div>
+          <div className="mb-1 text-xs font-semibold text-slate-600">Cities you supply</div>
+          <div className="flex flex-wrap gap-3">
+            {cities.map((c) => (
+              <label key={c} className="flex items-center gap-1.5 text-sm">
+                <input type="checkbox" className="size-4 accent-brand-600" checked={f.cities.includes(c)} onChange={(e) => setF({ ...f, cities: e.target.checked ? [...f.cities, c] : f.cities.filter((x) => x !== c) })} />
+                {c}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <Field label="What do you supply? *" hint="e.g. onion, potato, leafy vegetables; which mandi you buy from">
+        <textarea className={inputCls + ' h-20 py-2'} required value={f.supplies} onChange={set('supplies')} />
+      </Field>
+      <Field label="Anything else">
+        <input className={inputCls} value={f.notes} onChange={set('notes')} />
+      </Field>
+      <Button className="w-full" size="lg" busy={busy} type="submit">
+        Submit application
+      </Button>
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <button type="button" className="w-full text-center text-sm text-slate-600 hover:underline" onClick={onDone}>
+        Cancel
+      </button>
+    </form>
+  );
+}
 
 /** FR-31 (D-006): fixed demo accounts + shared passcode. */
 function DemoLogin({ accounts, onLogin }) {
@@ -91,6 +171,9 @@ function DemoLogin({ accounts, onLogin }) {
 
 export default function Login({ onLogin }) {
   const [methods, setMethods] = useState(null);
+  const [application, setApplication] = useState(null);
+  // Stable callback: the Google button re-initialises whenever it changes.
+  const onGoogleError = useCallback((message, data) => (data?.application ? setApplication(data.application) : setError(message)), []);
   useEffect(() => {
     api('/auth/config').then(setMethods, () => setError('Could not reach the server. Check your connection and reload.'));
   }, []);
@@ -139,12 +222,13 @@ export default function Login({ onLogin }) {
           <p className="mt-1 text-sm text-slate-600">Nightly mandi indent, quotes and orders</p>
         </div>
         <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {application && <SupplierApplication application={application} cities={methods?.cities || []} onDone={() => setApplication(null)} />}
           {!methods && <p className="text-center text-sm text-slate-500">Loading…</p>}
-          {methods?.demo_logins?.length > 0 && <DemoLogin accounts={methods.demo_logins} onLogin={onLogin} />}
-          {methods?.demo_logins?.length > 0 && methods.google_client_id && <div className="border-t border-slate-200" />}
-          {methods?.google_client_id && (
+          {!application && methods?.demo_logins?.length > 0 && <DemoLogin accounts={methods.demo_logins} onLogin={onLogin} />}
+          {!application && methods?.demo_logins?.length > 0 && methods.google_client_id && <div className="border-t border-slate-200" />}
+          {!application && methods?.google_client_id && (
             <div className="space-y-3">
-              <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={setError} />
+              <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={onGoogleError} />
               <p className="text-center text-xs text-slate-500">Pluckk staff: your @pluckk Google account. Suppliers: the Google account Pluckk registered for you.</p>
               {IN_APP_BROWSER && (
                 <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -157,8 +241,8 @@ export default function Login({ onLogin }) {
           {methods && !methods.google_client_id && !methods.email_login && !methods.demo_logins?.length && (
             <p className="text-center text-sm text-red-700">Sign-in is not set up yet. An admin must set GOOGLE_CLIENT_ID.</p>
           )}
-          {methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
-          {!methods?.email_login ? null : step === 'email' ? (
+          {!application && methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
+          {application || !methods?.email_login ? null : step === 'email' ? (
             <form onSubmit={request} className="space-y-4">
               <Field label="Email" hint="Pluckk staff: use your @pluckk.in / @pluckk.co.in email. Suppliers: the email Pluckk registered for you.">
                 <div className="relative">

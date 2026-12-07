@@ -67,7 +67,8 @@ test('FR-03 AC3: a verified Google account that is not staff or an onboarded sup
   const { login } = await boot(t);
   const r = await login(idToken({ email: 'stranger@gmail.com' }));
   assert.equal(r.status, 403);
-  assert.match(r.body.error, /onboard/);
+  assert.equal(r.body.application.status, 'NONE', 'refused, and offered the application form (FR-32 AC1)');
+  assert.equal(r.body.token, undefined, 'no session');
 });
 
 test('FR-03 AC3: an onboarded but deactivated supplier is refused', async (t) => {
@@ -80,7 +81,7 @@ test('FR-03 AC3: an onboarded but deactivated supplier is refused', async (t) =>
 
 test('FR-03 AC4: email-code login is offered only when codes can be delivered', async (t) => {
   const off = await boot(t);
-  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, email_login: false, demo_logins: [] });
+  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, email_login: false, demo_logins: [], cities: ['Mumbai'] });
   const dev = await boot(t, { otpDevEcho: true });
   assert.equal((await (await fetch(`${dev.base}/auth/config`)).json()).email_login, true);
   const smtp = await boot(t, { smtp: { url: 'smtps://x%40y.z:p@smtp.example.com:465' } });

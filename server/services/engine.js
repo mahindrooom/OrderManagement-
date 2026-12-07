@@ -12,9 +12,10 @@ import { resolveTiming, cleanCities, findCity } from '../domain/timing.js';
 import { groupKey } from '../domain/indentParse.js';
 
 export class AppError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 const bad = (msg) => new AppError(400, msg);
@@ -346,7 +347,10 @@ export class Engine {
   }
 
   onboardVendor(actor, body) {
-    return this.mutate(async () => {
+    return this.mutate(() => this._createVendor(actor, body));
+  }
+  async _createVendor(actor, body) {
+    {
       const email = String(body.email || '').trim().toLowerCase();
       const name = String(body.name || '').trim();
       if (!name) throw bad('Supplier name is required');
@@ -370,6 +374,70 @@ export class Engine {
       await this.store.put('vendors', vendor);
       await this.audit(actor, 'VENDOR_ONBOARDED', { title: `Onboarded supplier ${vendor.name}`, data: { id: vendor.id, email } });
       return vendor;
+    }
+  }
+
+  // ------------------------------------------------------------------ FR-32 supplier applications (D-007)
+  latestApplication(email) {
+    return this.store.all('applications').filter((a) => a.email === email).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] || null;
+  }
+
+  submitApplication(email, googleSub, body) {
+    return this.mutate(async () => {
+      if (this.store.find('vendors', (v) => v.email === email)) throw conflict('This email is already a Pluckk supplier. Sign in again.');
+      if (this.latestApplication(email)?.status === 'PENDING') throw conflict('Your application is already being reviewed.');
+      const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+      const app = {
+        id: newId('app'),
+        email,
+        google_sub: googleSub,
+        name: text(body.name, 100),
+        contact_person: text(body.contact_person, 100),
+        phone: text(body.phone, 20),
+        cities: this._cleanVendorCities(body.cities),
+        supplies: text(body.supplies, 500),
+        notes: text(body.notes, 500),
+        status: 'PENDING',
+        created_at: this.iso(),
+        reviewed_at: null,
+        reviewed_by: null,
+        review_note: null,
+      };
+      if (!app.name) throw bad('Business name is required');
+      if (!/^\+?[\d\s-]{8,20}$/.test(app.phone)) throw bad('Enter a valid phone number');
+      if (!app.supplies) throw bad('Tell us what you supply');
+      if (!app.cities.length) throw bad('Pick at least one city you supply');
+      await this.store.put('applications', app);
+      const actor = { id: `applicant:${email}`, email, role: 'APPLICANT', name: app.name };
+      await this.audit(actor, 'APPLICATION_SUBMITTED', { title: `Supplier application: ${app.name}`, message: `${email} · ${app.phone}`, data: { application_id: app.id } });
+      this.notifier.staff({ severity: 'warning', title: 'New supplier application', body: `${app.name} (${email}) wants to supply. Review it under Suppliers.`, tag: `app-${app.id}` });
+      return { id: app.id, status: app.status };
+    });
+  }
+
+  reviewApplication(actor, id, { action, note } = {}) {
+    return this.mutate(async () => {
+      const app = this.store.get('applications', id);
+      if (!app) throw notFound('Application not found');
+      if (app.status !== 'PENDING') throw conflict(`Application is already ${app.status.toLowerCase()}`);
+      const why = String(note || '').trim().slice(0, 300);
+      if (action === 'APPROVE') {
+        // Onboarded meanwhile (e.g. CSV import): link to that supplier instead of failing.
+        const profile = { contact_person: app.contact_person, supplies: app.supplies, notes: app.notes };
+        const existing = this.store.find('vendors', (v) => v.email === app.email);
+        const vendor = existing || (await this._createVendor(actor, { name: app.name, email: app.email, phone: app.phone, cities: app.cities }));
+        await this.store.put('vendors', { ...vendor, application_profile: profile });
+        await this.store.put('applications', { ...app, status: 'APPROVED', reviewed_at: this.iso(), reviewed_by: actor.email, review_note: why || null, vendor_id: vendor.id });
+        await this.audit(actor, 'APPLICATION_APPROVED', { severity: 'success', title: `Application approved: ${app.name}`, data: { application_id: id, vendor_id: vendor.id } });
+        return { status: 'APPROVED', vendor_id: vendor.id };
+      }
+      if (action === 'REJECT') {
+        if (!why) throw bad('Give a reason; the applicant will see it');
+        await this.store.put('applications', { ...app, status: 'REJECTED', reviewed_at: this.iso(), reviewed_by: actor.email, review_note: why });
+        await this.audit(actor, 'APPLICATION_REJECTED', { severity: 'warning', title: `Application rejected: ${app.name}`, message: why, data: { application_id: id } });
+        return { status: 'REJECTED' };
+      }
+      throw bad('action must be APPROVE or REJECT');
     });
   }
   _cleanVendorCities(list) {

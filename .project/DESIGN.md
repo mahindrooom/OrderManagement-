@@ -32,3 +32,9 @@
 - Client: Google Identity Services button (`client/src/Login.jsx:GoogleButton`, FedCM) -> POST /api/auth/google {credential}.
 - Server: `auth.js:loginWithGoogle` verifies RS256 against Google JWKS (cached by Cache-Control, one refetch on unknown kid, 8 s timeout), aud/iss/exp, email_verified; staff emails also need `hd` = email domain; pins `google_sub` per user; then `_startSession` (shared with email codes).
 - GET /api/auth/config -> { google_client_id, email_login } (email_login = SMTP started || dev mode). /auth/google has no per-IP cap (no email sent; shared mobile IPs).
+
+### DS-006 Supplier applications
+- Implements: FR-32
+- Decisions: D-007
+- Unknown non-staff Google account -> `auth._applicationState`: 403 body `{ error, application: { status: NONE|PENDING, apply_token?, previous? } }`; apply_token = JWT {purpose:'apply', email, sub}, 30 min, session secret (sessions refuse any token with `purpose`).
+- POST /api/auth/apply {apply_token, form} -> `engine.submitApplication` (collection `applications`, one PENDING per email). GET /api/staff/applications, POST /api/staff/applications/:id/review {action APPROVE|REJECT, note} -> `engine.reviewApplication` (approve creates or links the supplier and stores `application_profile`).

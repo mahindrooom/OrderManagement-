@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-export const COLLECTIONS = ['users', 'vendors', 'skus', 'indents', 'subscriptions', 'otps', 'meta'];
+export const COLLECTIONS = ['users', 'vendors', 'skus', 'indents', 'subscriptions', 'otps', 'meta', 'applications'];
 const AUDIT_CACHE = 500;
 
 class BaseStore {

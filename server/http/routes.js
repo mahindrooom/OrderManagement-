@@ -63,7 +63,9 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     google_client_id: cfg.googleClientId || null,
     email_login: emailLogin,
     demo_logins: cfg.demoPassword ? cfg.demoLogins.map((email) => ({ email, role: resolveRole(email, cfg) })) : [],
+    cities: engine.settings().cities.map((c) => c.name), // for the supplier application form (FR-32)
   })));
+  r.post('/auth/apply', ipLimit, wrap((req) => auth.submitApplication(req.body?.apply_token, req.body?.form)));
   r.post('/auth/demo', ipLimit, wrap((req) => auth.loginDemo(req.body?.email, req.body?.password)));
   r.post('/auth/google', wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
@@ -169,6 +171,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
   r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
   r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
+  r.get('/staff/applications', staff, wrap(() => ({ applications: store.all('applications').sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
+  r.post('/staff/applications/:id/review', staff, wrap((req) => engine.reviewApplication(req.user, req.params.id, req.body || {})));
   r.post('/staff/vendors/import', staff, upload.single('file'), wrap((req) => engine.importVendors(req.user, readUpload(req).map((row) => {
     const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
     return { name: l.name, email: l.email, phone: l.phone, cities: l.cities, sku_codes: l.sku_codes };
@@ -191,7 +195,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
     if (status >= 500) console.error('[api]', err);
     // AppError messages are written for users (e.g. the 503 "check SMTP" on login); hide only unexpected crashes.
-    res.status(status).json({ error: err instanceof AppError ? err.message : status >= 500 ? 'Server error. Please retry.' : err.message });
+    res.status(status).json({ ...(err instanceof AppError && err.data ? err.data : {}), error: err instanceof AppError ? err.message : status >= 500 ? 'Server error. Please retry.' : err.message });
   });
   return r;
 }

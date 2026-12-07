@@ -64,6 +64,52 @@ function CsvImport({ label, path, hint, onDone }) {
   );
 }
 
+// ---------------------------------------------------------------- Supplier applications (FR-32)
+function Applications({ onApproved }) {
+  const [apps, reload] = useLoad('/staff/applications', 'applications');
+  const [busy, run] = useAction();
+  const pending = (apps || []).filter((a) => a.status === 'PENDING');
+  if (!pending.length) return null;
+  const review = async (a, action) => {
+    const note = action === 'REJECT' ? prompt(`Reason for rejecting ${a.name} (the applicant sees it):`) : '';
+    if (note === null) return;
+    const r = await run(a.id + action, () => api(`/staff/applications/${a.id}/review`, { method: 'POST', body: { action, note } }), action === 'APPROVE' ? `${a.name} approved — they can sign in now` : 'Application rejected');
+    if (r) {
+      reload();
+      if (action === 'APPROVE') onApproved();
+    }
+  };
+  return (
+    <Card className="border-amber-300 p-4">
+      <h2 className="mb-3 font-bold">Applications waiting for review ({pending.length})</h2>
+      <div className="space-y-3">
+        {pending.map((a) => (
+          <div key={a.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 text-sm">
+              <div className="font-semibold">{a.name}</div>
+              <div className="text-xs text-slate-500">
+                {a.email} · {a.phone}
+                {a.contact_person ? ` · ${a.contact_person}` : ''}
+                {a.cities?.length ? ` · ${a.cities.join(', ')}` : ''}
+              </div>
+              <div className="mt-1 text-slate-700">Supplies: {a.supplies}</div>
+              {a.notes && <div className="text-xs text-slate-500">{a.notes}</div>}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button size="sm" busy={busy === a.id + 'APPROVE'} onClick={() => review(a, 'APPROVE')}>
+                Approve
+              </Button>
+              <Button size="sm" variant="secondary" busy={busy === a.id + 'REJECT'} onClick={() => review(a, 'REJECT')}>
+                Reject
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- Suppliers
 export function Vendors({ isAdmin }) {
   const [vendors, reload] = useLoad('/staff/vendors', 'vendors');
@@ -75,6 +121,7 @@ export function Vendors({ isAdmin }) {
   const shown = vendors.filter((v) => !q || `${v.name} ${v.email} ${v.phone}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-4">
+      <Applications onApproved={reload} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-lg font-extrabold">Suppliers ({vendors.length})</h1>
         <div className="flex gap-2">
@@ -120,6 +167,7 @@ export function Vendors({ isAdmin }) {
             <div className="mt-2 text-xs text-slate-600">
               {v.stats.orders} orders · awarded {qty(v.stats.awarded_qty)} · commitment kept <b>{pct(v.stats.commitment_kept_pct)}</b> · {v.stats.release_events} release(s)
             </div>
+            {v.application_profile?.supplies && <div className="mt-1 text-xs text-slate-600">Applied: {v.application_profile.supplies}</div>}
             <div className="mt-1 text-xs text-slate-600">
               {v.supplied_skus.length} SKUs in catalogue · {v.cities?.length ? v.cities.join(', ') : 'all cities'}
             </div>

@@ -138,7 +138,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - The user signs in with Google; the app trusts only a Google ID token it has verified itself, then derives the role from the verified email exactly as before (FR-01).
 - AC1: A valid Google ID token for an onboarded supplier's email creates a session with role VENDOR; for an @pluckk email, SOURCING; for an admin-list email, ADMIN.
 - AC2: A token with a bad signature, wrong `aud`, wrong `iss`, past `exp`, or `email_verified` not true is refused (401) and no session is created.
-- AC3: A verified Google account whose email is neither staff nor an onboarded active supplier is refused (403) with "ask Pluckk to onboard you".
+- AC3: A verified Google account whose email is neither staff nor an onboarded active supplier is refused (403); since D-007 the refusal offers the supplier application (FR-32 AC1).
 - AC4: The login screen shows the email-code form only when the server can send codes (SMTP_URL set, or dev mode).
 - AC5: Once an account has signed in with Google, a later token for the same email but a different Google `sub` is refused (403).
 - AC6: A staff (admin/sourcing) email is accepted only from that domain's Google Workspace (`hd` claim equals the email's domain); otherwise 403.
@@ -148,3 +148,11 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Correct passcode + a listed email -> session with that email's role (admin / sourcing / supplier).
 - AC2: Wrong passcode, or an email not in DEMO_LOGINS -> refused, no session; attempts count toward the per-IP limit (FR-30).
 - AC3: With DEMO_PASSWORD empty, /auth/config lists no demo accounts and /auth/demo is refused.
+
+### FR-32 Supplier application and approval (Traces: BR-10, FR-22; D-007)
+- A Google-verified email that is not staff and not an approved supplier can apply to become a supplier; Sourcing/Admin approve or reject.
+- AC1: Google sign-in by such an email creates no session; the response carries a short-lived apply pass and the login screen opens the application form.
+- AC2: Submitting the form with a valid pass creates one PENDING application for that verified email and alerts staff; a second application while one is pending is refused; a forged or expired pass is refused.
+- AC3: While PENDING, sign-in shows "being reviewed" and creates no session; after REJECTED it shows the reason and allows a new application.
+- AC4: Sourcing/Admin list pending applications and approve (creates an active supplier with the form data) or reject (reason required); suppliers cannot; every decision is audited.
+- AC5: After approval, the same Google sign-in creates a VENDOR session.
