@@ -21,6 +21,8 @@ export const config = {
   // Role rules (BRD business rules): fixed admin allow-list, staff domains -> Sourcing, everyone else -> Supplier.
   adminEmails: list(process.env.ADMIN_EMAILS, 'om.mahindroo@pluckk.co.in,admin@pluckk.co.in'),
   staffDomains: list(process.env.STAFF_DOMAINS, 'pluckk.in,pluckk.co.in'),
+  // D-005: named non-Pluckk emails that get Sourcing (e.g. a personal Gmail used for testing).
+  sourcingEmails: list(process.env.SOURCING_EMAILS, ''),
 
   // Storage: MongoDB when MONGODB_URI is set (mandatory in production), else a local JSON file.
   mongoUri: process.env.MONGODB_URI || '',

@@ -24,3 +24,10 @@
 - Decision: Google sign-in is the login (owner: Om). Email-code login stays in code but is shown only when SMTP_URL is set (or in dev).
 - Accepted costs: every supplier needs a Google account (onboard with that email); in-app webviews (WhatsApp) are blocked by Google, so links must open in Chrome/Safari.
 - Affects: FR-03, FR-30, T-005
+
+## D-005 Named Sourcing emails outside Pluckk domains - 2026-12-07 - Accepted
+- Context: owner wants Sourcing access for om.mahindroo16@gmail.com (testing) while staff Google sign-in is set up.
+- Decision: SOURCING_EMAILS allow-list (env); checked after the admin list, before staff domains. Workspace `hd` check applies only to domain-derived staff.
+- Rejected: onboarding the Gmail as staff via the domain list (would grant Sourcing to every gmail.com address).
+- Affects: FR-01, FR-03 AC6
+

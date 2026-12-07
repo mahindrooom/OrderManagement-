@@ -94,6 +94,14 @@ test('FR-03 AC5: the same email from a different Google account is refused after
   assert.equal((await login(idToken({ ...desk, sub: 'g-A' }))).status, 200);
 });
 
+test('FR-01 (D-005): a named Gmail in SOURCING_EMAILS gets Sourcing without a Workspace hd claim', async (t) => {
+  const { login } = await boot(t, { sourcingEmails: ['om.mahindroo16@gmail.com'] });
+  const r = await login(idToken({ email: 'om.mahindroo16@gmail.com', sub: 'g-s' }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.user.role, 'SOURCING');
+  assert.equal((await login(idToken({ email: 'someone.else@gmail.com', sub: 'g-x' }))).status, 403, 'other Gmail stays a non-onboarded supplier');
+});
+
 test('FR-03 AC6: a staff email is accepted only from that domain\'s Google Workspace (hd)', async (t) => {
   const { login } = await boot(t);
   assert.equal((await login(idToken({ email: 'desk@pluckk.in' }))).status, 403, 'personal Google account using a @pluckk address');

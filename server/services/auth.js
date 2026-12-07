@@ -7,6 +7,7 @@ import { AppError, newId } from './engine.js';
 export function resolveRole(email, cfg) {
   const e = String(email || '').trim().toLowerCase();
   if (cfg.adminEmails.includes(e)) return 'ADMIN';
+  if (cfg.sourcingEmails.includes(e)) return 'SOURCING';
   const domain = e.split('@')[1] || '';
   if (cfg.staffDomains.includes(domain)) return 'SOURCING';
   return 'VENDOR';
@@ -108,7 +109,8 @@ export class Auth {
     const email = String(claims.email).toLowerCase();
     // Staff roles come from the email domain, so require Google's Workspace claim for that domain:
     // a personal Google account can carry a verified @pluckk address without being a Workspace user.
-    if (resolveRole(email, this.cfg) !== 'VENDOR' && claims.hd !== email.split('@')[1])
+    const domain = email.split('@')[1];
+    if (this.cfg.staffDomains.includes(domain) && resolveRole(email, this.cfg) !== 'VENDOR' && claims.hd !== domain)
       throw new AppError(403, 'Use your Pluckk Google Workspace account to sign in.');
     const existing = this.store.find('users', (u) => u.email === email);
     if (existing?.google_sub && existing.google_sub !== claims.sub) throw new AppError(403, 'This email is linked to a different Google account.');
