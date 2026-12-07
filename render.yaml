@@ -33,8 +33,7 @@ services:
         value: om.mahindroo@pluckk.co.in,admin@pluckk.co.in
       - key: JWT_SECRET
         generateValue: true
-      # Proxies in front of the app. Render does not document its hop count: after the first deploy open
-      # https://<your-app>/api/health from a phone; client_ip must equal that phone's public IP. If it shows a
-      # Render/Cloudflare address instead, raise this by 1 and check again.
+      # Proxies in front of the app. Render does not document its hop count; measured on 2026-12-07 via
+      # /api/health: forwarded_hops = 3. client_ip must equal the caller's public IP; recheck after Render changes.
       - key: TRUST_PROXY
-        value: '1'
+        value: '3'

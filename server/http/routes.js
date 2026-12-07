@@ -182,7 +182,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg }) {
   r.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
     if (status >= 500) console.error('[api]', err);
-    res.status(status).json({ error: status >= 500 ? 'Server error. Please retry.' : err.message });
+    // AppError messages are written for users (e.g. the 503 "check SMTP" on login); hide only unexpected crashes.
+    res.status(status).json({ error: err instanceof AppError ? err.message : status >= 500 ? 'Server error. Please retry.' : err.message });
   });
   return r;
 }
