@@ -1,5 +1,5 @@
 import { useEffect, useState, createContext, useContext, useCallback, useRef } from 'react';
-import { X, Loader2, BellRing, Wifi, WifiOff } from 'lucide-react';
+import { X, Loader2, BellRing, Wifi, WifiOff, Smartphone } from 'lucide-react';
 import { pushSupport, enablePush, hasPushSubscription } from './api.js';
 
 export const cx = (...c) => c.filter(Boolean).join(' ');
@@ -194,6 +194,65 @@ export function ConnectionDot({ connected }) {
     <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
       <WifiOff className="size-3.5" /> Reconnecting…
     </span>
+  );
+}
+
+// FR-35: Chrome fires this once, possibly before React mounts, so catch it at load.
+let installEvent = null;
+const installListeners = new Set();
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  installListeners.forEach((fn) => fn());
+});
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  installListeners.forEach((fn) => fn(true));
+});
+
+/** FR-35: "Install the app" banner (home-screen app); hidden when already running as the app. */
+export function InstallApp() {
+  const [, rerender] = useState(0);
+  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+  const [help, setHelp] = useState(false);
+  const [hidden, setHidden] = useState(() => sessionStorage.getItem('pluckk_install_hidden') === '1');
+  useEffect(() => {
+    const fn = (done) => (done ? setInstalled(true) : rerender((n) => n + 1));
+    installListeners.add(fn);
+    return () => installListeners.delete(fn);
+  }, []);
+  if (installed || hidden) return null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const install = async () => {
+    if (!installEvent) return setHelp(true);
+    installEvent.prompt();
+    const { outcome } = await installEvent.userChoice;
+    installEvent = null;
+    if (outcome === 'accepted') setInstalled(true);
+    else rerender((n) => n + 1);
+  };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2 text-slate-800">
+          <Smartphone className="mt-0.5 size-4 shrink-0 text-brand-700" />
+          <span>Install the Pluckk app on your phone: opens from the home screen, full screen.</span>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" onClick={install}>{installEvent ? 'Install app' : 'How to install'}</Button>
+          <Button size="sm" variant="secondary" onClick={() => (sessionStorage.setItem('pluckk_install_hidden', '1'), setHidden(true))}>
+            Not now
+          </Button>
+        </div>
+      </div>
+      {help && (
+        <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">
+          {ios
+            ? 'iPhone: open this link in Safari, tap Share (square with arrow) → Add to Home Screen → Add.'
+            : 'Android: open this link in Chrome, tap ⋮ (top right) → Install app (or Add to Home screen). If you opened it from WhatsApp, first tap ⋮ → Open in Chrome.'}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -170,3 +170,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC3: After submitting, sign-in shows "Your application is under approval" (Pluckk finance), with the form link again.
 - Later (D-008): approved vendors arrive from the company WMS by API.
 
+### FR-35 Install as a phone app (Traces: BR-04 mobile-first; owner request 2026-12-08)
+- Login page, supplier app and staff app show "Install the Pluckk app" until it runs as the installed app.
+- AC1: On Android Chrome the button opens the browser's install prompt; accepting hides the banner.
+- AC2: Where no prompt is available (iPhone Safari, in-app browsers) the button shows the Add to Home Screen steps.
+- AC3: The manifest has 192 and 512 px PNG icons; "Not now" hides the banner for the session.
+

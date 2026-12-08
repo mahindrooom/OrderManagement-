@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gavel, Package, History, BookOpen, LogOut, Clock, Lock, Zap, MapPin, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api, useLiveBoard } from '../api.js';
-import { Badge, Button, Card, ConnectionDot, Empty, Field, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useToast } from '../ui.jsx';
+import { Badge, Button, Card, ConnectionDot, Empty, Field, InstallApp, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useToast } from '../ui.jsx';
 
 const TABS = [
   { id: 'bid', label: 'Live bidding', icon: Gavel },
@@ -73,6 +73,7 @@ export default function VendorApp({ user, onLogout }) {
             <ConnectionDot connected={connected} />
           </div>
           <PushPrompt />
+          <InstallApp />
           {error && !board && <Card className="p-4 text-sm text-red-700">{error}</Card>}
           {!board ? (
             <div className="py-20 text-center text-sm text-slate-500">Loading…</div>

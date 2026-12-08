@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mail, KeyRound, ArrowLeft, ExternalLink } from 'lucide-react';
 import { api, session } from './api.js';
-import { Button, Field, inputCls } from './ui.jsx';
+import { Button, Field, InstallApp, inputCls } from './ui.jsx';
 
 // Google blocks sign-in inside Android/iOS in-app webviews (WhatsApp, Instagram, Facebook...).
 const IN_APP_BROWSER = /\bwv\b|WhatsApp|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
@@ -294,6 +294,9 @@ export default function Login({ onLogin }) {
             </form>
           )}
           {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        </div>
+        <div className="mt-4">
+          <InstallApp />
         </div>
       </div>
     </div>

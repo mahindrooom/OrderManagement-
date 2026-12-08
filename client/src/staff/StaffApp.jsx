@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell } from 'lucide-react';
 import { useLiveBoard } from '../api.js';
-import { Badge, ConnectionDot, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
+import { Badge, ConnectionDot, InstallApp, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
 import LiveIndent from './LiveIndent.jsx';
 import Round2 from './Round2.jsx';
 import { Vendors, SkuMaster } from './Directory.jsx';
@@ -93,6 +93,7 @@ export default function StaffApp({ user, onLogout }) {
           )}
         </div>
         <PushPrompt compact />
+        <InstallApp />
         {tab === 'live' && <LiveIndent board={board} isAdmin={isAdmin} alerts={alerts} goR2={() => setTab('r2')} />}
         {tab === 'r2' && <Round2 board={board} />}
         {tab === 'vendors' && <Vendors isAdmin={isAdmin} />}
