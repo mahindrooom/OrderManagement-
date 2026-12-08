@@ -397,6 +397,7 @@ export class Engine {
         cities: this._cleanVendorCities(body.cities),
         supplies: text(body.supplies, 500),
         notes: text(body.notes, 500),
+        vendor_form_submitted: body.vendor_form_submitted === true, // FR-34: applicant's word; finance checks Zoho
         status: 'PENDING',
         created_at: this.iso(),
         reviewed_at: null,

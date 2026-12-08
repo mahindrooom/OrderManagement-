@@ -162,3 +162,11 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Each line on the staff board names the suppliers (city + catalogue) who carry it.
 - AC2: The supplier list carries each supplier's phone; a 10-digit number is sent with +91. Suppliers without a phone show "No phone saved".
 - AC3: Gaps that no supplier carries are listed separately.
+
+### FR-34 Company vendor onboarding form (Traces: BR-01, BR-10; D-008)
+- An unknown supplier's application screen first sends them to the company's Zoho vendor onboarding form (their Google email pre-filled), then asks them to confirm it was submitted.
+- AC1: /auth/config gives the form link (VENDOR_FORM_URL); the application screen opens it with ?Email=<verified email>.
+- AC2: With a form link set, an application without "I have submitted the vendor onboarding form" is refused.
+- AC3: After submitting, sign-in shows "Your application is under approval" (Pluckk finance), with the form link again.
+- Later (D-008): approved vendors arrive from the company WMS by API.
+

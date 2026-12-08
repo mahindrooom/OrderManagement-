@@ -42,8 +42,15 @@ function GoogleButton({ clientId, onLogin, onError }) {
 const ROLE_LABEL = { ADMIN: 'Admin', SOURCING: 'Sourcing', VENDOR: 'Supplier' };
 
 /** FR-32 (D-007): an unknown supplier's Google sign-in opens this form; a pending one sees its status. */
-function SupplierApplication({ application, cities, onDone }) {
-  const [f, setF] = useState({ name: '', contact_person: '', phone: '', cities: cities.length === 1 ? [cities[0]] : [], supplies: '', notes: '' });
+function SupplierApplication({ application, cities, formUrl, onDone }) {
+  const [f, setF] = useState({ name: '', contact_person: '', phone: '', cities: cities.length === 1 ? [cities[0]] : [], supplies: '', notes: '', vendor_form_submitted: false });
+  // FR-34 (D-008): the company's Zoho onboarding form, with the verified Google email filled in.
+  const zohoLink = formUrl && `${formUrl}${formUrl.includes('?') ? '&' : '?'}Email=${encodeURIComponent(application.email)}`;
+  const zohoButton = (label) => (
+    <a href={zohoLink} target="_blank" rel="noreferrer" className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-600 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+      <ExternalLink className="size-4" /> {label}
+    </a>
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
@@ -51,8 +58,11 @@ function SupplierApplication({ application, cities, onDone }) {
   if (application.status === 'PENDING' || sent)
     return (
       <div className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-900">
-        <div className="font-bold">{sent ? 'Application received' : 'Your application is being reviewed'}</div>
-        <p>{sent ? 'Pluckk sourcing will review it.' : `Submitted ${new Date(application.submitted_at).toLocaleDateString('en-IN')}.`} Once approved, sign in with the same Google account.</p>
+        <div className="font-bold">Your application is under approval</div>
+        <p>
+          {sent ? 'Submitted just now.' : `Submitted ${new Date(application.submitted_at).toLocaleDateString('en-IN')}.`} Pluckk finance is reviewing your vendor onboarding form. Once approved, sign in with the same Google account.
+        </p>
+        {zohoLink && zohoButton("Haven't submitted the onboarding form? Open it")}
         <button className="font-semibold text-brand-700 underline" onClick={onDone}>
           Back to sign-in
         </button>
@@ -75,12 +85,20 @@ function SupplierApplication({ application, cities, onDone }) {
     <form onSubmit={submit} className="space-y-3">
       <div>
         <div className="font-bold text-slate-900">Apply to supply Pluckk</div>
-        <p className="text-xs text-slate-500">{application.email} is not a Pluckk supplier yet. Pluckk sourcing reviews every application.</p>
+        <p className="text-xs text-slate-500">{application.email} is not a Pluckk supplier yet. Pluckk finance approves every new vendor.</p>
       </div>
       {application.previous?.status === 'REJECTED' && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           Your last application was not approved: {application.previous.reason}
         </p>
+      )}
+      {zohoLink && (
+        <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+          <div className="text-sm font-semibold text-slate-800">Step 1: Fill Pluckk's vendor onboarding form</div>
+          <p className="text-xs text-slate-500">KYC, GST/PAN and bank details. It opens in a new tab; Pluckk finance approves it.</p>
+          {zohoButton('Open vendor onboarding form')}
+          <div className="pt-1 text-sm font-semibold text-slate-800">Step 2: Your details for the procurement app</div>
+        </div>
       )}
       <Field label="Business name *">
         <input className={inputCls} required value={f.name} onChange={set('name')} />
@@ -110,6 +128,11 @@ function SupplierApplication({ application, cities, onDone }) {
       <Field label="Anything else">
         <input className={inputCls} value={f.notes} onChange={set('notes')} />
       </Field>
+      {zohoLink && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" required className="mt-0.5 size-4 accent-brand-600" checked={f.vendor_form_submitted} onChange={(e) => setF({ ...f, vendor_form_submitted: e.target.checked })} />I have submitted the vendor onboarding form
+        </label>
+      )}
       <Button className="w-full" size="lg" busy={busy} type="submit">
         Submit application
       </Button>
@@ -204,7 +227,7 @@ export default function Login({ onLogin }) {
           <p className="mt-1 text-sm text-slate-600">Nightly mandi indent, quotes and orders</p>
         </div>
         <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          {application && <SupplierApplication application={application} cities={methods?.cities || []} onDone={() => setApplication(null)} />}
+          {application && <SupplierApplication application={application} cities={methods?.cities || []} formUrl={methods?.vendor_form_url} onDone={() => setApplication(null)} />}
           {!methods && <p className="text-center text-sm text-slate-500">Loading…</p>}
           {!application && methods?.demo_logins?.length > 0 && <DemoLogin accounts={methods.demo_logins} onLogin={onLogin} />}
           {!application && methods?.demo_logins?.length > 0 && methods.google_client_id && <div className="border-t border-slate-200" />}

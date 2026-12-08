@@ -11,3 +11,5 @@
 | T-006 | Demo logins (3 fixed accounts, one tap) | FR-31 | claude | done |
 | T-007 | Supplier application form + staff approval | FR-32 | claude | done |
 | T-008 | Round 2: WhatsApp each supplier only their gaps | FR-33 | claude | done |
+| T-009 | Zoho vendor onboarding form before applying; finance approval message | FR-34 | claude | done |
+| T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |

@@ -46,6 +46,8 @@ export const config = {
 
   // Sign in with Google (D-004): OAuth client ID from Google Cloud Console; not a secret.
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  // D-008 / FR-34: company vendor onboarding form (Zoho); finance approves it. Empty = no form step.
+  vendorFormUrl: process.env.VENDOR_FORM_URL ?? 'https://forms.zohopublic.in/haurdikagarwalplu1/form/vendorregistrationpdf1/formperma/4gG49KLvb8y04UH3-VJvr0Y1I2qorLl9qoKtb1y1nUc',
 
   smtp: {
     url: process.env.SMTP_URL || '', // e.g. smtps://user:pass@smtp.gmail.com:465

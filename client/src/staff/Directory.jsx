@@ -71,6 +71,7 @@ function Applications({ onApproved }) {
   const pending = (apps || []).filter((a) => a.status === 'PENDING');
   if (!pending.length) return null;
   const review = async (a, action) => {
+    if (action === 'APPROVE' && !confirm(`Has finance approved ${a.name}'s vendor onboarding form? Approving lets them sign in and quote.`)) return; // FR-34
     const note = action === 'REJECT' ? prompt(`Reason for rejecting ${a.name} (the applicant sees it):`) : '';
     if (note === null) return;
     const r = await run(a.id + action, () => api(`/staff/applications/${a.id}/review`, { method: 'POST', body: { action, note } }), action === 'APPROVE' ? `${a.name} approved — they can sign in now` : 'Application rejected');
@@ -94,6 +95,7 @@ function Applications({ onApproved }) {
               </div>
               <div className="mt-1 text-slate-700">Supplies: {a.supplies}</div>
               {a.notes && <div className="text-xs text-slate-500">{a.notes}</div>}
+              {a.vendor_form_submitted && <div className="mt-1 text-xs text-slate-500">Says the vendor onboarding form is submitted; approve once finance has.</div>}
             </div>
             <div className="flex shrink-0 gap-2">
               <Button size="sm" busy={busy === a.id + 'APPROVE'} onClick={() => review(a, 'APPROVE')}>

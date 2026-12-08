@@ -44,3 +44,12 @@
 - Decision: an unknown non-staff Google account gets a 30-min signed apply pass; it submits an application (name, contact, phone, cities, what they supply, notes); Sourcing/Admin approve (creates an active supplier) or reject with a reason. Catalogue is set after approval (My catalogue).
 - Rejected: free signup without review (BR-01/BR-02: suppliers are onboarded by Pluckk).
 - Affects: FR-32, FR-03 AC3, FR-29
+
+## D-008 Vendor onboarding uses the company Zoho form; finance approves; WMS API later - 2026-12-08 - Accepted
+- Context: Pluckk onboards vendors with a Zoho form (KYC, GST/PAN, bank, files) that finance approves. Owner wants it used once Google sign-in is live, and approved vendors to come from the company WMS by API.
+- Decision: Google sign-in by a known email (in our vendors) -> sign in. Unknown -> application screen: Step 1 opens the Zoho form (VENDOR_FORM_URL, vendor email pre-filled via ?Email=); Step 2 our short form + required tick "I have submitted the vendor onboarding form" -> PENDING, vendor sees "under approval by Pluckk finance". Until the WMS API exists, Sourcing/Admin press Approve after finance approves (confirm prompt).
+- Not built (no spec yet): WMS API that onboards approved vendors. Needed from the WMS team: base URL, auth, endpoint listing approved vendors (or a webhook on approval), fields (vendor id, name, email, phone, GST, location, status). Then: sync approved vendors -> create/link supplier by email and close the PENDING application.
+- Not built: Zoho webhook on form submit (would replace the tick box; needs a Zoho plan with webhooks).
+- Rejected: copying the Zoho form into our app (bank/KYC data would then live in two places).
+- Affects: FR-32, FR-34
+

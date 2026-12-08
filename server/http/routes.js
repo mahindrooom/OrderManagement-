@@ -61,6 +61,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   // FR-03 AC4: the login screen asks which methods exist; email codes only when they can be delivered.
   r.get('/auth/config', wrap(() => ({
     google_client_id: cfg.googleClientId || null,
+    vendor_form_url: cfg.vendorFormUrl || null, // FR-34
     email_login: emailLogin,
     demo_logins: cfg.demoLogins.map((email) => ({ email, role: resolveRole(email, cfg) })),
     cities: engine.settings().cities.map((c) => c.name), // for the supplier application form (FR-32)

@@ -15,7 +15,7 @@ const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...google.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' };
 const idToken = (claims) =>
   jwt.sign({ iss: 'https://accounts.google.com', aud: CLIENT_ID, email_verified: true, ...claims }, google.privateKey, { algorithm: 'RS256', keyid: 'k1', expiresIn: '1h' });
-const FORM = { name: 'Kisan Agro', contact_person: 'Ravi', phone: '+91 98200 12345', cities: ['Mumbai'], supplies: 'Onion, potato, garlic', notes: 'Vashi APMC' };
+const FORM = { name: 'Kisan Agro', contact_person: 'Ravi', phone: '+91 98200 12345', cities: ['Mumbai'], supplies: 'Onion, potato, garlic', notes: 'Vashi APMC', vendor_form_submitted: true };
 
 async function boot(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
@@ -102,4 +102,16 @@ test('FR-32 AC2/AC4: expired pass refused; pass is not a session; approval links
   const r = await ctx.engine.reviewApplication(admin, appId, { action: 'APPROVE' });
   assert.deepEqual([r.status, r.vendor_id], ['APPROVED', v.id]);
   assert.equal(ctx.engine.vendor(v.id).application_profile.supplies, FORM.supplies, 'form data kept on the supplier');
+});
+
+test('FR-34 AC1/AC2: login config offers the vendor onboarding form; applying needs the form ticked as submitted', async (t) => {
+  const { call, google } = await boot(t);
+  const cfg = (await call('GET', '/auth/config')).body;
+  assert.match(cfg.vendor_form_url, /^https:\/\/forms\.zohopublic\.in\//, 'AC1 form link');
+  const pass = (await google('zoho@gmail.com', 'g-z')).body.application.apply_token;
+  const r = await call('POST', '/auth/apply', { apply_token: pass, form: { ...FORM, vendor_form_submitted: false } });
+  assert.equal(r.status, 400, 'AC2 not ticked');
+  assert.match(r.body.error, /onboarding form/);
+  assert.equal((await call('POST', '/auth/apply', { apply_token: pass, form: FORM })).status, 200, 'AC2 ticked');
+  assert.equal((await google('zoho@gmail.com', 'g-z')).body.application.status, 'PENDING', 'AC3 under approval');
 });

@@ -146,6 +146,7 @@ export class Auth {
       throw new AppError(401, 'This application link has expired. Sign in with Google again.');
     }
     if (claims.purpose !== 'apply') throw new AppError(401, 'This application link has expired. Sign in with Google again.');
+    if (this.cfg.vendorFormUrl && form?.vendor_form_submitted !== true) throw new AppError(400, 'Fill and submit the Pluckk vendor onboarding form first, then tick the box.'); // FR-34
     return this.engine.submitApplication(claims.email, claims.sub, form || {});
   }
 
