@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { Badge, Button, Field, Modal, cx, inputCls, inr, qty, useAction } from '../ui.jsx';
 
 // Upload → preview (city, per-line cut-off, supplier coverage) → publish.
-export default function UploadModal({ onClose, settings, replacing }) {
+export default function UploadModal({ onClose, settings, myCities }) {
   const [busy, run] = useAction();
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -27,6 +27,7 @@ export default function UploadModal({ onClose, settings, replacing }) {
   const rows = preview ? (showAll ? preview.rows : preview.rows.slice(0, 60)) : [];
   const cutoffs = preview ? Object.entries(preview.rows.reduce((m, r) => ((m[r.close_time_ist] = (m[r.close_time_ist] || 0) + 1), m), {})).sort() : [];
   const otherWarnings = preview ? preview.warnings.filter((w) => !w.includes('skipped')) : [];
+  const replacing = myCities?.find((c) => c.name === city)?.indent; // FR-37: only the chosen city's active indent is archived
   const detected = preview?.filename && preview.filename.toLowerCase().includes(preview.city.toLowerCase());
 
   const publish = async () => {
@@ -146,7 +147,7 @@ export default function UploadModal({ onClose, settings, replacing }) {
                 </button>
               )}
             </div>
-            {replacing && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Indent {replacing.number} is still active. Publishing archives it (its awards stay in history and the audit log).</p>}
+            {replacing && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Indent {replacing} is still active. Publishing archives it (its awards stay in history and the audit log).</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>
                 Cancel

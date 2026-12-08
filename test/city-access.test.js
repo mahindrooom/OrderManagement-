@@ -1,0 +1,119 @@
+// FR-37 (D-009): users pick their cities; one active indent per city; screens, actions and staff alerts scoped by city.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { io as ioClient } from 'socket.io-client';
+import { config } from '../server/config.js';
+import { createApp } from '../server/app.js';
+import { validateIndentRows } from '../server/domain/indentParse.js';
+
+const quietLog = { info() {}, warn() {}, error: console.error, log() {} };
+const ADMIN = { id: 'a', email: 'om.mahindroo@pluckk.co.in', role: 'ADMIN', name: 'Om' };
+const CITIES = [
+  { name: 'Mumbai', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: 'Turbhe', rules: [] },
+  { name: 'Pune', close_time_ist: '05:30', arrival_cutoff_ist: '09:00', delivery_hub: 'Gultekdi', rules: [] },
+];
+const PUNE_BUYER = 'pune.buyer@pluckk.in';
+const MUMBAI_BUYER = 'mumbai.buyer@pluckk.in';
+const SUPPLIER = 'twocity@x.test';
+
+async function boot(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE_BUYER, MUMBAI_BUYER, SUPPLIER], port: 0 };
+  let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST
+  const ctx = await createApp(cfg, { clock: () => now, log: quietLog });
+  await new Promise((r) => ctx.server.listen(0, r));
+  t.after(() => ctx.close().catch(() => {}));
+  const { engine } = ctx;
+  await engine.updateSettings(ADMIN, { cities: CITIES });
+  const rows = (qty) => validateIndentRows([{ sku_code: 'PLK-VEG-POT-01', item_name: 'Potato', category: 'Vegetables', unit: 'kg', required_qty: qty }], engine.skuMap()).rows;
+  const base = `http://127.0.0.1:${ctx.server.address().port}`;
+  const call = async (method, url, token, body) => {
+    const res = await fetch(base + url, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const login = async (email) => (await (await fetch(`${base}/api/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })).json()).token;
+  return { engine, base, rows, call, login, setNow: (iso) => (now = Date.parse(iso)) };
+}
+
+test('FR-37 AC1: one active indent per city; a new upload replaces only its own city; both cities auto-award', async (t) => {
+  const { engine, rows, setNow } = await boot(t);
+  const mum = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const pune = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  assert.deepEqual(engine.activeIndents().map((i) => i.city).sort(), ['Mumbai', 'Pune']);
+  await assert.rejects(engine.createIndent(ADMIN, { rows: rows(80), city: 'Mumbai' }), { status: 409 });
+  const mum2 = await engine.createIndent(ADMIN, { rows: rows(80), city: 'Mumbai', replace: true });
+  assert.equal(engine.store.get('indents', mum.id).status, 'CLOSED');
+  assert.equal(engine.activeIndent('Pune').id, pune.id, 'Pune indent untouched');
+  setNow('2026-12-01T00:05:00Z'); // 05:35 IST: past both cut-offs
+  await engine.tick();
+  assert.ok(engine.store.get('indents', mum2.id).items[0].locked_at, 'Mumbai line awarded');
+  assert.ok(engine.store.get('indents', pune.id).items[0].locked_at, 'Pune line awarded');
+});
+
+test('FR-37 AC2/AC3/AC5: Sourcing and suppliers pick their cities and see and act only there', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  const mum = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const pune = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+
+  const buyer = await login(PUNE_BUYER);
+  assert.equal((await call('GET', '/api/staff/board', buyer)).json.needs_cities, true, 'AC5: asked to pick');
+  assert.equal((await call('PUT', '/api/me/cities', buyer, { cities: [] })).status, 400);
+  assert.deepEqual((await call('PUT', '/api/me/cities', buyer, { cities: ['pune'] })).json.cities, ['Pune']);
+  const board = (await call('GET', '/api/staff/board?city=Mumbai', buyer)).json;
+  assert.deepEqual([board.city, board.indent.id, board.needs_cities], ['Pune', pune.id, false], 'AC2: Mumbai not shown');
+  assert.deepEqual(board.my_cities.map((c) => c.name), ['Pune']);
+  assert.equal((await call('POST', '/api/staff/window/lock', buyer, { indent_id: mum.id })).status, 403, 'AC2: action refused');
+  assert.equal((await call('POST', '/api/staff/sos', buyer, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01' })).status, 403);
+  assert.equal((await call('GET', `/api/staff/indents/${mum.id}/po.csv`, buyer)).status, 403, 'AC2: export refused');
+  assert.equal((await call('GET', `/api/staff/indents/${mum.id}/summary.csv`, buyer)).status, 403);
+  assert.equal((await call('POST', '/api/staff/round2/open', buyer, { indent_id: mum.id })).status, 403, 'AC2: Round 2 refused');
+  assert.deepEqual((await call('GET', '/api/staff/indents', buyer)).json.indents.map((i) => i.city), ['Pune'], 'AC2: history');
+  assert.equal((await call('POST', '/api/staff/window/lock', buyer, { indent_id: pune.id })).status, 200);
+
+  const sup = await login(SUPPLIER);
+  assert.equal((await call('GET', '/api/vendor/board', sup)).json.needs_cities, true, 'AC5');
+  await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai'] });
+  assert.equal((await call('GET', '/api/vendor/board?city=Pune', sup)).json.indent.id, mum.id, 'AC3: only Mumbai');
+  assert.equal((await call('POST', '/api/vendor/quotes', sup, { indent_id: pune.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 10 })).status, 403, 'AC3: Pune refused');
+  assert.equal((await call('POST', '/api/vendor/quotes', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 10 })).status, 200);
+  assert.equal(engine.store.get('indents', mum.id).items[0].quotes.length, 1);
+  assert.equal(engine.store.get('indents', pune.id).items[0].quotes.length, 0);
+});
+
+test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', async (t) => {
+  const { engine, base, rows, call, login } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER, cities: ['Mumbai'] });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  const mum = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const pBuyer = await login(PUNE_BUYER);
+  const mBuyer = await login(MUMBAI_BUYER);
+  await call('PUT', '/api/me/cities', pBuyer, { cities: ['Pune'] });
+  await call('PUT', '/api/me/cities', mBuyer, { cities: ['Mumbai'] });
+  const listen = async (token) => {
+    const s = ioClient(base, { auth: { token }, transports: ['websocket'] });
+    t.after(() => s.close());
+    const alerts = [];
+    s.on('alert', (a) => alerts.push(a.title));
+    await new Promise((r) => s.once('board', r));
+    return alerts;
+  };
+  const pAlerts = await listen(pBuyer);
+  const mAlerts = await listen(mBuyer);
+  const sup = await login(SUPPLIER);
+  await call('POST', '/api/vendor/quotes', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 40 });
+  await call('POST', '/api/vendor/quotes/withdraw', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', reason: 'Truck broke' });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(mAlerts.some((x) => x.startsWith('Shortfall')), 'Mumbai buyer alerted');
+  assert.equal(pAlerts.length, 0, 'Pune buyer not alerted');
+  // A city change applies to an already-open connection (other tabs and phones are not reloaded).
+  await call('PUT', '/api/me/cities', pBuyer, { cities: ['Mumbai'] });
+  await call('POST', '/api/vendor/quotes', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 30 });
+  await call('POST', '/api/vendor/quotes/withdraw', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', reason: 'Rain' });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(pAlerts.some((x) => x.startsWith('Shortfall')), 'now alerted for Mumbai');
+});

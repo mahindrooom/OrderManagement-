@@ -56,9 +56,15 @@ export class Notifier {
     if (sub) await this.store.remove('subscriptions', sub.id);
   }
 
-  staff(msg) {
-    this._socket('staff', msg);
-    this._push((s) => s.role === 'ADMIN' || s.role === 'SOURCING', msg);
+  /** FR-37 AC4: with a city, only staff who work in it (Admin and staff with no pick: every city). */
+  staff(msg, city) {
+    const c = String(city || '').toLowerCase();
+    const works = (role, userId) => {
+      const cities = this.store.get('users', userId)?.cities; // read now: a user may have changed cities since connecting
+      return role === 'ADMIN' || (role === 'SOURCING' && (!c || !cities?.length || cities.some((x) => x.toLowerCase() === c)));
+    };
+    for (const s of this.io?.sockets.sockets.values() || []) if (works(s.data.user?.role, s.data.user?.id)) s.emit('alert', this._alert(msg));
+    this._push((s) => works(s.role, s.user_id), msg);
   }
 
   vendors(ids, msg) {
@@ -69,7 +75,10 @@ export class Notifier {
   }
 
   _socket(room, msg) {
-    this.io?.to(room).emit('alert', { id: crypto.randomUUID(), at: new Date().toISOString(), severity: msg.severity || 'info', title: msg.title, body: msg.body });
+    this.io?.to(room).emit('alert', this._alert(msg));
+  }
+  _alert(msg) {
+    return { id: crypto.randomUUID(), at: new Date().toISOString(), severity: msg.severity || 'info', title: msg.title, body: msg.body };
   }
 
   /** FR-36: a test alert to the caller's own phones; returns how many were registered. */

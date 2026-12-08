@@ -13,7 +13,7 @@ Non-goals (this version)
 - Payments, invoicing and settlement (the Order History screen currently shows sample data only).
 - GRN / receiving at the DC and quality rejection at the gate.
 - Automatic computation of vendor ratings from actual delivery data (ratings are entered manually).
-- Multi-city or multi-DC indents in parallel (one active indent at a time).
+- Multi-DC indents in parallel within one city (one active indent per city since FR-37).
 ## Users and roles
 Role is assigned from the login email; there are three tiers.
 | Role | Who | Assigned by | Can do |
@@ -181,3 +181,10 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: A phone's alert registration follows whoever is signed in on it (re-linked on each app load).
 - AC3: Every push is sent with urgency high (night alerts must not wait for Android Doze).
 
+
+### FR-37 City-based access: each user works in the cities they pick (Traces: BR-01, BR-02; owner request 2026-12-08; D-009)
+- AC1: One active indent per city; indents of different cities run at the same time. A new upload replaces only the active indent of its own city.
+- AC2: A Sourcing user picks their own cities (one or more) and can change them. The console shows one of their cities at a time (switch when they hold several); asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
+- AC3: A supplier picks the cities they supply (one or more) and can change them. They see, quote and apply only on indents of those cities, one city at a time (switch when they hold several).
+- AC4: Staff alerts about an indent (shortfall, cut-off, Round 2 applicant) reach only staff who manage that indent's city (Admin always).
+- AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then the server treats an empty list as all cities, as before.

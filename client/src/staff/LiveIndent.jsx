@@ -18,7 +18,7 @@ export default function LiveIndent({ board, isAdmin, alerts, goR2 }) {
             </Button>
           </div>
         </Empty>
-        {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} />}
+        {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} myCities={board.my_cities} />}
       </>
     );
   return (
@@ -41,7 +41,7 @@ export default function LiveIndent({ board, isAdmin, alerts, goR2 }) {
         </Card>
       )}
       <ItemsTable board={board} />
-      {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} replacing={board.indent} />}
+      {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} myCities={board.my_cities} />}
     </div>
   );
 }
@@ -94,7 +94,7 @@ function Header({ board, isAdmin, onUpload, goR2 }) {
           <Button
             variant="secondary"
             busy={busy === 'lock'}
-            onClick={() => confirm(`Close bidding now for all ${openLines} open line(s) and award by lowest rate? Suppliers can no longer change those quotes.`) && run('lock', () => api('/staff/window/lock', { method: 'POST' }), 'Bidding closed and awarded')}
+            onClick={() => confirm(`Close bidding now for all ${openLines} open line(s) and award by lowest rate? Suppliers can no longer change those quotes.`) && run('lock', () => api('/staff/window/lock', { method: 'POST', body: { indent_id: indent.id } }), 'Bidding closed and awarded')}
           >
             <Lock className="size-4" /> Close all open lines now
           </Button>
@@ -121,12 +121,12 @@ function Header({ board, isAdmin, onUpload, goR2 }) {
           <Upload className="size-4" /> New indent
         </Button>
       </div>
-      {reopen && <ReopenModal onClose={() => setReopen(false)} closeTime={board.settings.close_time_ist} />}
+      {reopen && <ReopenModal onClose={() => setReopen(false)} closeTime={board.settings.close_time_ist} indentId={indent.id} />}
     </Card>
   );
 }
 
-function ReopenModal({ onClose, closeTime }) {
+function ReopenModal({ onClose, closeTime, indentId }) {
   const [busy, run] = useAction();
   const [mins, setMins] = useState('');
   return (
@@ -140,7 +140,7 @@ function ReopenModal({ onClose, closeTime }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" busy={busy} onClick={async () => (await run('r', () => api('/staff/window/reopen', { method: 'POST', body: { close_in_minutes: mins || null } }), 'Bidding re-opened')) && onClose()}>
+          <Button variant="danger" busy={busy} onClick={async () => (await run('r', () => api('/staff/window/reopen', { method: 'POST', body: { indent_id: indentId, close_in_minutes: mins || null } }), 'Bidding re-opened')) && onClose()}>
             Clear awards & re-open
           </Button>
         </div>
@@ -237,7 +237,7 @@ function ItemsTable({ board }) {
                   </td>
                   <td className="px-2 text-right" onClick={(e) => e.stopPropagation()}>
                     {i.matched && i.remaining_qty > 0 && (
-                      <Button size="sm" variant="ghost" busy={busy === i.sku_code} title="Alert catalogue suppliers" onClick={() => run(i.sku_code, () => api('/staff/sos', { method: 'POST', body: { sku_code: i.sku_code } }), (r) => `SOS sent to ${r.sent_to} supplier(s)`)}>
+                      <Button size="sm" variant="ghost" busy={busy === i.sku_code} title="Alert catalogue suppliers" onClick={() => run(i.sku_code, () => api('/staff/sos', { method: 'POST', body: { indent_id: board.indent.id, sku_code: i.sku_code } }), (r) => `SOS sent to ${r.sent_to} supplier(s)`)}>
                         <Megaphone className="size-4" />
                       </Button>
                     )}

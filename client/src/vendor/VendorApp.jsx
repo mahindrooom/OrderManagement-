@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gavel, Package, History, BookOpen, LogOut, Clock, Lock, Zap, MapPin, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api, useLiveBoard } from '../api.js';
-import { Badge, Button, Card, ConnectionDot, Empty, Field, InstallApp, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useToast } from '../ui.jsx';
+import { Badge, Button, Card, CityBar, ConnectionDot, Empty, Field, InstallApp, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useToast } from '../ui.jsx';
 
 const TABS = [
   { id: 'bid', label: 'Live bidding', icon: Gavel },
@@ -13,10 +13,11 @@ const TABS = [
 export default function VendorApp({ user, onLogout }) {
   const toast = useToast();
   const [tab, setTab] = useState('bid');
+  const [city, setCity] = useState(null); // FR-37
   const { board, connected, error } = useLiveBoard('/vendor/board', (a) => {
     toast(a);
     chime(a.severity === 'critical' || a.severity === 'warning');
-  });
+  }, city);
 
   const myOrders = useMemo(() => (board?.items || []).flatMap((i) => i.my_awards.map((a) => ({ ...a, item: i }))), [board]);
   const counts = { bid: board?.items.filter((i) => i.in_catalogue).length ?? 0, orders: myOrders.filter((o) => o.net_qty > 0).length };
@@ -72,6 +73,7 @@ export default function VendorApp({ user, onLogout }) {
           <div className="hidden items-center justify-end md:flex">
             <ConnectionDot connected={connected} />
           </div>
+          <CityBar board={board} onCity={setCity} canPick />
           <PushPrompt />
           <InstallApp />
           {error && !board && <Card className="p-4 text-sm text-red-700">{error}</Card>}
@@ -276,7 +278,7 @@ function QuoteCard({ item, board }) {
         className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault();
-          run('save', () => api('/vendor/quotes', { method: 'POST', body: { sku_code: item.sku_code, rate, qty: q } }), mine ? 'Quote updated' : 'Quote submitted');
+          run('save', () => api('/vendor/quotes', { method: 'POST', body: { indent_id: board.indent.id, sku_code: item.sku_code, rate, qty: q } }), mine ? 'Quote updated' : 'Quote submitted');
         }}
       >
         <Field label={`Your rate (₹/${item.unit})`}>
@@ -308,7 +310,7 @@ function QuoteCard({ item, board }) {
           reasons={board.release_reasons}
           note="Pluckk sourcing is alerted and the quantity is re-offered to other suppliers. Tip: to supply less instead of nothing, just lower the quantity above."
           onClose={() => setWithdraw(false)}
-          onSubmit={(reason) => api('/vendor/quotes/withdraw', { method: 'POST', body: { sku_code: item.sku_code, reason } })}
+          onSubmit={(reason) => api('/vendor/quotes/withdraw', { method: 'POST', body: { indent_id: board.indent.id, sku_code: item.sku_code, reason } })}
           success="Quote withdrawn"
         />
       )}
@@ -356,7 +358,7 @@ function Round2Card({ item, board }) {
           className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]"
           onSubmit={(e) => {
             e.preventDefault();
-            run('apply', () => api('/vendor/round2/apply', { method: 'POST', body: { sku_code: item.sku_code, qty: q, rate } }), (r) => `Applied · #${r.position} in queue`);
+            run('apply', () => api('/vendor/round2/apply', { method: 'POST', body: { indent_id: board.indent.id, sku_code: item.sku_code, qty: q, rate } }), (r) => `Applied · #${r.position} in queue`);
           }}
         >
           <Field label={`Quantity (${item.unit})`}>

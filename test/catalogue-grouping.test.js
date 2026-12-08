@@ -106,7 +106,7 @@ test('FR-27/FR-28 end to end: one merged line, split on the staff board and in t
   await engine.submitQuote({ ...v, vendor_id: v.id, role: 'VENDOR' }, { sku_code: 'R-111111103AM', rate: 20, qty: 10 });
   setNow('2026-11-30T23:31:00Z');
   await engine.tick();
-  const corn = staffBoard(engine).items[0];
+  const corn = staffBoard(engine, { role: 'ADMIN' }).items[0];
   assert.equal(corn.required_qty, 14);
   assert.deepEqual(corn.awards[0].split, [{ sku_code: 'R-111111103AM', qty: 6 }, { sku_code: 'R-111111103HZ', qty: 4 }]);
   await new Promise((r) => ctx.server.listen(0, r));
@@ -184,7 +184,7 @@ test('FR-33 AC1/AC2: staff board lists, per line, only the suppliers who carry i
     engine.skuMap(),
   );
   await engine.createIndent(ADMIN, { rows, city: 'Mumbai' });
-  const board = staffBoard(engine);
+  const board = staffBoard(engine, { role: 'ADMIN' });
   const ids = Object.fromEntries(board.items.map((i) => [i.item_name, i.catalogue_vendor_ids]));
   assert.deepEqual(ids, { 'American Sweet Corn': [corn.id], 'Papaya Raw': [papaya.id] }, 'AC1 only carriers per line');
   assert.deepEqual(

@@ -1,5 +1,5 @@
 import { useEffect, useState, createContext, useContext, useCallback, useRef } from 'react';
-import { X, Loader2, BellRing, Wifi, WifiOff, Smartphone } from 'lucide-react';
+import { X, Loader2, BellRing, Wifi, WifiOff, Smartphone, MapPin } from 'lucide-react';
 import { api, pushSupport, enablePush, hasPushSubscription, syncPush } from './api.js';
 
 export const cx = (...c) => c.filter(Boolean).join(' ');
@@ -340,4 +340,56 @@ export function useAction() {
     [toast],
   );
   return [busy, run];
+}
+
+/** FR-37: switch between the cities this user works in, and pick them (asked on first use). */
+export function CityBar({ board, onCity, canPick }) {
+  const [busy, run] = useAction();
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState(null);
+  if (!board?.my_cities) return null;
+  const open = board.needs_cities || editing;
+  const chosen = picked || (board.needs_cities ? [] : board.my_cities.map((c) => c.name));
+  const toggle = (c) => setPicked(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
+  const save = async () => {
+    // Reload so the live connection re-joins the alert rooms of the new cities.
+    if (await run('cities', () => api('/me/cities', { method: 'PUT', body: { cities: chosen } }), 'Cities saved')) location.reload();
+  };
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <MapPin className="size-4 text-slate-500" />
+        {board.my_cities.map((c) => (
+          <button
+            key={c.name}
+            onClick={() => onCity(c.name)}
+            className={cx('rounded-full border px-3 py-1 text-xs font-semibold', c.name === board.city ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}
+          >
+            {c.name}
+            {c.indent ? ' · live' : ''}
+          </button>
+        ))}
+        {canPick && (
+          <button onClick={() => setEditing(true)} className="text-xs font-semibold text-brand-700 underline">
+            My cities
+          </button>
+        )}
+      </div>
+      {canPick && open && (
+        <Modal title="Which cities do you work in?" onClose={() => (board.needs_cities ? null : setEditing(false))}>
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">You will see indents, alerts and orders only for these cities. You can change this any time.</p>
+            {board.all_cities.map((c) => (
+              <label key={c} className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" className="size-4 accent-brand-600" checked={chosen.includes(c)} onChange={() => toggle(c)} /> {c}
+              </label>
+            ))}
+            <Button className="w-full" busy={busy === 'cities'} disabled={!chosen.length} onClick={save}>
+              Save cities
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }

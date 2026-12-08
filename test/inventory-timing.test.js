@@ -95,8 +95,8 @@ test('lines lock at their own cut-off; vendors only see their city', async (t) =
   await engine.setCatalog(admin, puneV.id, ['R-111011183AA', 'R-111111158AG']);
 
   const { vendorBoard } = await import('../server/services/views.js');
-  assert.equal(vendorBoard(engine, mumbaiV.id).items.length, 2);
-  assert.equal(vendorBoard(engine, puneV.id).items.length, 0, 'Pune-only supplier does not see the Mumbai indent');
+  assert.equal(vendorBoard(engine, { role: 'VENDOR', vendor_id: mumbaiV.id }).items.length, 2);
+  assert.equal(vendorBoard(engine, { role: 'VENDOR', vendor_id: puneV.id }).items.length, 0, 'Pune-only supplier does not see the Mumbai indent');
 
   const coriander = engine.activeIndent().items.find((i) => i.sku_code === 'R-111011183AA');
   assert.equal(coriander.closes_at, '2026-11-30T22:30:00.000Z'); // 04:00 IST

@@ -71,6 +71,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/auth/google', wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
+  r.put('/me/cities', anyone, wrap((req) => engine.setMyCities(req.user, req.body?.cities))); // FR-37
 
   // client_ip + forwarded_hops let the deployer check TRUST_PROXY: client_ip must be the caller's own public IP (FR-30).
   r.get('/health', wrap((req) => ({ ok: true, store: store.kind, time: new Date().toISOString(), client_ip: req.ip, forwarded_hops: String(req.headers['x-forwarded-for'] || '').split(',').filter((s) => s.trim()).length })));
@@ -99,7 +100,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   }));
 
   // ---------------------------------------------------------------- supplier
-  r.get('/vendor/board', vendor, wrap((req) => vendorBoard(engine, req.user.vendor_id)));
+  r.get('/vendor/board', vendor, wrap((req) => vendorBoard(engine, req.user, req.query.city)));
   r.get('/vendor/history', vendor, wrap((req) => ({ orders: vendorHistory(engine, req.user.vendor_id) })));
   r.put('/vendor/catalog', vendor, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.user.vendor_id, req.body?.supplied_skus) })));
   r.post('/vendor/quotes', vendor, wrap((req) => engine.submitQuote(req.user, req.body || {})));
@@ -109,7 +110,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/vendor/round2/withdraw', vendor, wrap((req) => engine.withdrawRound2(req.user, req.body || {})));
 
   // ---------------------------------------------------------------- staff: live indent
-  r.get('/staff/board', staff, wrap(() => staffBoard(engine)));
+  r.get('/staff/board', staff, wrap((req) => staffBoard(engine, req.user, req.query.city)));
 
   r.post('/staff/indents/preview', staff, upload.single('file'), wrap((req) => {
     let raw;
@@ -120,7 +121,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     }
     if (!Array.isArray(raw) || !raw.length) throw new AppError(400, 'The file has no rows');
     const out = validateIndentRows(raw, engine.skuMap());
-    const cities = engine.settings().cities.map((c) => c.name);
+    const cities = engine.userCities(req.user); // FR-37: only cities this user works in
     // Default the city from the file name, e.g. indent_inventory_import_2026-12-01_mumbai.csv
     const guess = cities.find((c) => (req.file?.originalname || '').toLowerCase().includes(c.toLowerCase()));
     const city = cities.find((c) => c.toLowerCase() === String(req.body?.city || '').toLowerCase()) || guess || cities[0];
@@ -141,7 +142,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   }));
 
   r.post('/staff/window/lock', staff, wrap(async (req) => {
-    await engine.lockWindow(req.user, 'MANUAL');
+    await engine.lockWindow(req.user, 'MANUAL', req.body?.indent_id);
     return { ok: true };
   }));
   r.post('/staff/window/reopen', admin, wrap(async (req) => {
@@ -153,14 +154,13 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/staff/round2/review', staff, wrap((req) => engine.reviewRound2(req.user, req.body || {})));
   r.post('/staff/sos', staff, wrap((req) => engine.sendSos(req.user, req.body || {})));
 
-  r.get('/staff/indents', staff, wrap(() => ({ indents: indentHistory(engine) })));
+  r.get('/staff/indents', staff, wrap((req) => ({ indents: indentHistory(engine, req.user) })));
   r.get('/staff/indents/:id', staff, wrap((req) => {
-    const indent = store.get('indents', req.params.id);
-    if (!indent) throw new AppError(404, 'Indent not found');
+    const indent = loadIndent(engine, req.params.id, req.user);
     return { indent, summary: summarise(engine, indent), kpis: indentKpis(engine, indent) };
   }));
-  r.get('/staff/indents/:id/po.csv', staff, wrap((req, res) => sendCsv(res, poCsv(engine, req.params.id), `PO-${req.params.id}`)));
-  r.get('/staff/indents/:id/summary.csv', staff, wrap((req, res) => sendCsv(res, summaryCsv(engine, req.params.id), `SKU-summary-${req.params.id}`)));
+  r.get('/staff/indents/:id/po.csv', staff, wrap((req, res) => sendCsv(res, poCsv(engine, req.params.id, req.user), `PO-${req.params.id}`)));
+  r.get('/staff/indents/:id/summary.csv', staff, wrap((req, res) => sendCsv(res, summaryCsv(engine, req.params.id, req.user), `SKU-summary-${req.params.id}`)));
 
   r.get('/staff/audit', staff, wrap(async (req) => ({
     entries: await store.queryAudit({
@@ -219,15 +219,16 @@ function sendCsv(res, rows, name) {
   res.setHeader('Content-Disposition', `attachment; filename="${name}.csv"`);
   res.send(toCsv(rows));
 }
-function loadIndent(engine, id) {
-  const indent = id === 'current' ? engine.activeIndent() : engine.store.get('indents', id);
+function loadIndent(engine, id, user) {
+  const indent = id === 'current' ? engine.activeIndents().find((i) => engine.canManageCity(user, i.city)) : engine.store.get('indents', id);
   if (!indent) throw new AppError(404, 'Indent not found');
+  if (!engine.canManageCity(user, indent.city)) throw new AppError(403, `You do not work in ${indent.city}.`); // FR-37 AC2
   return indent;
 }
 
 /** One line per supplier per SKU — what the DC receives against. */
-function poCsv(engine, id) {
-  const indent = loadIndent(engine, id);
+function poCsv(engine, id, user) {
+  const indent = loadIndent(engine, id, user);
   const rows = [['PO / Indent', 'City', 'Business date', 'Supplier', 'Supplier phone', 'SKU code', 'Item', 'Unit', 'Qty', 'Rate (Rs)', 'Amount (Rs)', 'Target rate (Rs)', 'Above target', 'Award source', 'Delivery hub', 'Arrival cut-off (IST)']];
   for (const item of indent.items) {
     const split = splitAwards(item.components || [item], item.awards);
@@ -242,8 +243,8 @@ function poCsv(engine, id) {
   return rows;
 }
 
-function summaryCsv(engine, id) {
-  const indent = loadIndent(engine, id);
+function summaryCsv(engine, id, user) {
+  const indent = loadIndent(engine, id, user);
   const rows = [['SKU code', 'Item', 'Category', 'Unit', 'Required', 'Fulfilled', 'Gap', 'Target rate', 'Avg procured rate', 'Bidding cut-off', 'Arrival by', 'Suppliers', 'Status']];
   for (const item of indent.items) {
     const d = engine.deriveItem(indent, item);

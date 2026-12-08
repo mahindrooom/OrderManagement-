@@ -53,7 +53,7 @@ export async function download(path, filename) {
  * Live board over Socket.io with REST fallback. Refetches when the tab becomes visible again,
  * because mobile browsers silently drop sockets in the background.
  */
-export function useLiveBoard(restPath, onAlert) {
+export function useLiveBoard(restPath, onAlert, city) {
   const [board, setBoard] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState(null);
@@ -62,16 +62,16 @@ export function useLiveBoard(restPath, onAlert) {
 
   const reload = useCallback(async () => {
     try {
-      setBoard(await api(restPath));
+      setBoard(await api(city ? `${restPath}?city=${encodeURIComponent(city)}` : restPath)); // FR-37
       setError(null);
     } catch (e) {
       setError(e.message);
     }
-  }, [restPath]);
+  }, [restPath, city]);
 
   useEffect(() => {
     const s = session.get();
-    const socket = io({ auth: { token: s?.token }, transports: ['websocket', 'polling'] });
+    const socket = io({ auth: { token: s?.token, city }, transports: ['websocket', 'polling'] });
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
     socket.on('connect_error', (e) => {
@@ -91,7 +91,7 @@ export function useLiveBoard(restPath, onAlert) {
       document.removeEventListener('visibilitychange', vis);
       socket.close();
     };
-  }, [reload]);
+  }, [reload, city]);
 
   return { board, connected, error, reload };
 }

@@ -53,3 +53,9 @@
 - Rejected: copying the Zoho form into our app (bank/KYC data would then live in two places).
 - Affects: FR-32, FR-34
 
+
+## D-009 City-based access; one active indent per city - 2026-12-08 - Accepted
+- Context: owner: Sourcing and suppliers each work only in their own cities; several cities run their nightly indent at once.
+- Decision: users pick their own cities (Sourcing: user record; supplier: vendor record), several allowed. One active indent per city. Indent actions carry indent_id; the server checks the indent's city against the caller's cities. Admin = all cities. Empty list still = all cities (existing suppliers keep working); the app asks the user to pick.
+- Rejected: Admin assigning cities to Sourcing (owner: Sourcing picks their own). One combined board across cities (each city has its own cut-offs; one city at a time keeps screens unchanged).
+- Affects: FR-37, PRD non-goal "multi-city indents in parallel" (now only multi-DC within a city)

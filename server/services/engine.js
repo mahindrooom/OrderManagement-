@@ -133,11 +133,24 @@ export class Engine {
   }
   ratingOf = (vendorId) => compositeRating(this.vendor(vendorId)?.ratings, this.settings().rating_weights);
 
-  /** The working indent: the newest one that has not been closed/archived. */
-  activeIndent() {
+  /** FR-37: one working indent per city (newest first). */
+  activeIndents() {
     const open = this.store.all('indents').filter((i) => i.status !== 'CLOSED');
-    open.sort((a, b) => b.created_at.localeCompare(a.created_at));
-    return open[0] || null;
+    return open.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  /** The working indent of a city; without a city, the newest of any city. */
+  activeIndent(city) {
+    const c = String(city || '').toLowerCase();
+    return this.activeIndents().find((i) => !c || i.city.toLowerCase() === c) || null;
+  }
+  /** FR-37: cities a user works in. Admin and an empty pick = every city (D-009). */
+  userCities(user) {
+    const all = this.settings().cities.map((c) => c.name);
+    const mine = user.role === 'VENDOR' ? this.vendor(user.vendor_id)?.cities : user.cities;
+    return user.role === 'ADMIN' || !mine?.length ? all : all.filter((c) => mine.includes(c));
+  }
+  canManageCity(user, city) {
+    return this.userCities(user).some((c) => c.toLowerCase() === String(city).toLowerCase());
   }
   indentsNewestFirst() {
     return this.store.all('indents').sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -255,9 +268,13 @@ export class Engine {
     if (!item) throw notFound(`SKU ${skuCode} is not in the current indent`);
     return item;
   }
-  _requireIndent() {
-    const indent = this.activeIndent();
-    if (!indent) throw conflict('No active indent. Sourcing has not uploaded tonight’s indent yet.');
+  /** FR-37: the active indent an action names (indent_id); without one, only unambiguous if a single indent is active. */
+  _requireIndent(actor, indentId) {
+    const open = this.activeIndents();
+    const indent = indentId ? open.find((i) => i.id === indentId) : open.length === 1 ? open[0] : null;
+    if (!indent && indentId) throw conflict('That indent is no longer active. Refresh the page.');
+    if (!indent) throw conflict(open.length ? 'Choose the city’s indent first.' : 'No active indent. Sourcing has not uploaded tonight’s indent yet.');
+    if (actor && !this.canManageCity(actor, indent.city)) throw forbidden(`You do not work in ${indent.city}. Pick it under My cities first.`);
     return indent;
   }
   _rateCheck(item, rate) {
@@ -334,14 +351,16 @@ export class Engine {
       };
       await this.store.put('skus', sku);
       this._groups = null;
-      // Keep tonight's line in step with the master (name/category/spec, and go live if it was unmatched).
-      const indent = this.activeIndent();
-      const line = indent?.items.find((i) => i.components.some((c) => c.sku_code === code));
-      if (line && sku.active) {
+      // Keep tonight's lines (every city, FR-37) in step with the master (name/category/spec, and go live if unmatched).
+      let touched = null;
+      for (const indent of this.activeIndents()) {
+        const line = indent.items.find((i) => i.components.some((c) => c.sku_code === code));
+        if (!line || !sku.active) continue;
         Object.assign(line, { matched: line.components.every((c) => this.store.get('skus', c.sku_code)?.active !== false), category: sku.category, mandi_spec: sku.mandi_spec, ...(line.components.length === 1 ? { item_name: sku.item_name } : {}) });
         await this.store.put('indents', indent);
+        touched ||= indent;
       }
-      await this.audit(actor, prev ? 'SKU_UPDATED' : 'SKU_CREATED', { title: `${prev ? 'Updated' : 'Added'} SKU ${code}`, sku_code: code, indent: line ? indent : null, data: sku });
+      await this.audit(actor, prev ? 'SKU_UPDATED' : 'SKU_CREATED', { title: `${prev ? 'Updated' : 'Added'} SKU ${code}`, sku_code: code, indent: touched, data: sku });
       return sku;
     });
   }
@@ -459,6 +478,19 @@ export class Engine {
       await this.store.put('vendors', next);
       await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body });
       return next;
+    });
+  }
+
+  /** FR-37 AC2/AC3: Sourcing and suppliers pick the cities they work in (D-009). */
+  setMyCities(actor, list) {
+    return this.mutate(async () => {
+      if (actor.role === 'ADMIN') throw bad('Admin works in every city');
+      const cities = this._cleanVendorCities(list);
+      if (!cities.length) throw bad('Pick at least one city');
+      if (actor.role === 'VENDOR') await this.store.put('vendors', { ...this.vendor(actor.vendor_id), cities });
+      else await this.store.put('users', { ...this.store.get('users', actor.id), cities });
+      await this.audit(actor, 'CITIES_UPDATED', { title: `${actor.email} works in ${cities.join(', ')}`, data: { cities } });
+      return { cities };
     });
   }
 
@@ -584,7 +616,8 @@ export class Engine {
       const s = this.settings();
       const cityCfg = findCity(s, city) || (city ? null : s.cities[0]);
       if (!cityCfg) throw bad(`Choose a city (${s.cities.map((c) => c.name).join(', ')})`);
-      const current = this.activeIndent();
+      if (!this.canManageCity(actor, cityCfg.name)) throw forbidden(`You do not work in ${cityCfg.name}. Pick it under My cities first.`);
+      const current = this.activeIndent(cityCfg.name);
       if (current && !replace)
         throw conflict(`Indent ${current.number} (${current.city}) is still active. Confirm to archive it and start the new one.`);
       const now = this.now();
@@ -698,7 +731,7 @@ export class Engine {
       sku_code: item.sku_code,
       data: { vendor_id: vendor.id, released, remaining: d.remaining },
     });
-    this.notifier.staff({ severity: 'critical', title: `Shortfall: ${item.item_name}`, body: `${vendor.name} dropped ${released} ${item.unit}. Uncovered now ${d.remaining} ${item.unit}.`, tag: `release-${item.sku_code}` });
+    this.notifier.staff({ severity: 'critical', title: `Shortfall: ${item.item_name}`, body: `${vendor.name} dropped ${released} ${item.unit}. Uncovered now ${d.remaining} ${item.unit}.`, tag: `release-${item.sku_code}` }, indent.city);
     if (d.remaining > 0)
       this.notifier.vendors(
         this.catalogVendorsFor(item, { except: vendor.id, city: indent.city }).map((v) => v.id),
@@ -706,11 +739,11 @@ export class Engine {
       );
   }
 
-  submitQuote(actor, { sku_code, rate, qty }) {
+  submitQuote(actor, { indent_id, sku_code, rate, qty }) {
     return this.mutate(async () => {
       const vendor = this.vendor(actor.vendor_id);
       if (!vendor || vendor.active === false) throw forbidden('Supplier account is not active');
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, String(sku_code || '').toUpperCase());
       this._ensureItemOpen(item);
       if (!item.matched || !this.carries(vendor, item) || !this.vendorServesCity(vendor, indent.city))
@@ -747,10 +780,10 @@ export class Engine {
     });
   }
 
-  withdrawQuote(actor, { sku_code, reason }) {
+  withdrawQuote(actor, { indent_id, sku_code, reason }) {
     return this.mutate(async () => {
       const vendor = this.vendor(actor.vendor_id);
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, String(sku_code || '').toUpperCase());
       this._ensureItemOpen(item);
       const quote = item.quotes.find((x) => x.vendor_id === vendor?.id && x.status === 'ACTIVE');
@@ -768,9 +801,9 @@ export class Engine {
 
   // ------------------------------------------------------------------ cut-off: award lines
   /** Close bidding now for every line that is still open (manual). */
-  lockWindow(actor = SYSTEM, source = 'MANUAL') {
+  lockWindow(actor = SYSTEM, source = 'MANUAL', indentId) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indentId);
       const open = indent.items.filter((i) => !i.locked_at);
       if (!open.length) throw conflict('Bidding is already closed for every line');
       return this._lock(indent, open, actor, source);
@@ -829,27 +862,28 @@ export class Engine {
       title: `Cut-off: ${label} awarded · ${fill}% fill`,
       body: gaps.length ? `${gaps.length} SKU(s) short: ${gaps.map((g) => g.item_name).slice(0, 4).join(', ')}` : 'Every line in this batch is covered.',
       tag: `lock-${indent.id}-${now}`,
-    });
+    }, indent.city);
     if (autoR2 && gaps.length) this._notifyR2(indent, gaps);
     return indent;
   }
 
   /** Scheduler tick: award every line whose cut-off has passed (also after the server slept). */
   async tick() {
-    const indent = this.activeIndent();
     const due = (ind) => ind?.items.filter((i) => !i.locked_at && this.now() >= Date.parse(i.closes_at)) || [];
-    if (!due(indent).length) return null;
-    return this.mutate(async () => {
-      const cur = this.activeIndent();
-      const items = due(cur);
-      if (!items.length) return null;
-      return this._lock(cur, items, SYSTEM, 'AUTO');
-    });
+    for (const indent of this.activeIndents()) {
+      if (!due(indent).length) continue;
+      // One city's failure must not stop the other cities' cut-offs (FR-37 AC1).
+      await this.mutate(async () => {
+        const cur = this.store.get('indents', indent.id);
+        const items = cur?.status === 'CLOSED' ? [] : due(cur);
+        if (items.length) await this._lock(cur, items, SYSTEM, 'AUTO');
+      }).catch((e) => this.log.error(`[scheduler] ${indent.city} cut-off failed`, e));
+    }
   }
 
-  reopenWindow(actor, { close_in_minutes } = {}) {
+  reopenWindow(actor, { indent_id, close_in_minutes } = {}) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const lockedLines = indent.items.filter((i) => i.locked_at);
       if (!lockedLines.length) throw conflict('Bidding is already open for every line');
       const now = this.now();
@@ -897,8 +931,8 @@ export class Engine {
   releaseAward(actor, { award_id, qty, reason }) {
     return this.mutate(async () => {
       const vendor = this.vendor(actor.vendor_id);
-      const indent = this._requireIndent();
-      const item = indent.items.find((i) => i.awards.some((a) => a.id === award_id));
+      const indent = this.activeIndents().find((ind) => ind.items.some((i) => i.awards.some((a) => a.id === award_id)));
+      const item = indent?.items.find((i) => i.awards.some((a) => a.id === award_id));
       const award = item?.awards.find((a) => a.id === award_id);
       if (!award || award.vendor_id !== vendor?.id) throw notFound('Order not found');
       const open = round3(award.qty - award.released_qty);
@@ -928,7 +962,7 @@ export class Engine {
         title: `Shortfall: ${item.item_name} −${q} ${item.unit}`,
         body: `${vendor.name}: ${why}. Gap ${d.remaining} ${item.unit}.${autoR2 ? ' Round 2 is open.' : ' Open Round 2 to re-source.'}`,
         tag: `release-${item.sku_code}`,
-      });
+      }, indent.city);
       if (autoR2) this._notifyR2(indent, [item], vendor.id);
       return { award, remaining: d.remaining };
     });
@@ -952,9 +986,9 @@ export class Engine {
     }
   }
 
-  openRound2(actor, { sku_codes } = {}) {
+  openRound2(actor, { indent_id, sku_codes } = {}) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const targets = indent.items.filter((i) => i.matched && i.locked_at && (!sku_codes?.length || sku_codes.includes(i.sku_code)) && this.deriveItem(indent, i).remaining > 0);
       if (!targets.length) throw conflict('No shortfall to re-offer among lines past their cut-off');
       const at = this.iso();
@@ -967,9 +1001,9 @@ export class Engine {
     });
   }
 
-  closeRound2(actor, { sku_code }) {
+  closeRound2(actor, { indent_id, sku_code }) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, sku_code);
       if (item.round2.status !== 'ACTIVE') throw conflict('Round 2 is not open for this SKU');
       this._closeR2(item, 'CLOSED_BY_SOURCING');
@@ -988,12 +1022,12 @@ export class Engine {
     return item.round2.applications.filter((a) => a.status === 'PENDING').sort((a, b) => a.received_at.localeCompare(b.received_at) || a.seq - b.seq);
   }
 
-  applyRound2(actor, { sku_code, qty, rate }) {
+  applyRound2(actor, { indent_id, sku_code, qty, rate }) {
     return this.mutate(async () => {
       const receivedMs = this.now(); // server time is the only clock that counts for "fastest"
       const vendor = this.vendor(actor.vendor_id);
       if (!vendor || vendor.active === false) throw forbidden('Supplier account is not active');
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, String(sku_code || '').toUpperCase());
       if (!this.carries(vendor, item) || !this.vendorServesCity(vendor, indent.city)) throw forbidden('This item is not in your supply catalogue');
       if (item.round2.status !== 'ACTIVE') throw conflict('Round 2 is not open for this item');
@@ -1015,31 +1049,32 @@ export class Engine {
         sku_code: item.sku_code,
         data: { application_id: app.id, vendor_id: vendor.id, qty: q, rate: r, received_at: app.received_at },
       });
-      this.notifier.staff({ severity: 'warning', title: `Round 2 applicant: ${item.item_name}`, body: `${vendor.name} offers ${q} ${item.unit} @ ₹${r} (#${position} in queue). Review now.`, tag: `r2app-${item.sku_code}` });
+      this.notifier.staff({ severity: 'warning', title: `Round 2 applicant: ${item.item_name}`, body: `${vendor.name} offers ${q} ${item.unit} @ ₹${r} (#${position} in queue). Review now.`, tag: `r2app-${item.sku_code}` }, indent.city);
       return { application: app, position };
     });
   }
 
   withdrawRound2(actor, { application_id }) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
-      for (const item of indent.items) {
-        const app = item.round2.applications.find((a) => a.id === application_id);
-        if (!app) continue;
-        if (app.vendor_id !== actor.vendor_id) throw forbidden();
-        if (app.status !== 'PENDING') throw conflict('Application already reviewed');
-        Object.assign(app, { status: 'WITHDRAWN', reviewed_at: this.iso() });
-        await this.store.put('indents', indent);
-        await this.audit(actor, 'ROUND2_WITHDRAWN', { title: `Round 2 application withdrawn: ${app.vendor_name}`, indent, sku_code: item.sku_code });
-        return { application: app };
+      for (const indent of this.activeIndents()) {
+        for (const item of indent.items) {
+          const app = item.round2.applications.find((a) => a.id === application_id);
+          if (!app) continue;
+          if (app.vendor_id !== actor.vendor_id) throw forbidden();
+          if (app.status !== 'PENDING') throw conflict('Application already reviewed');
+          Object.assign(app, { status: 'WITHDRAWN', reviewed_at: this.iso() });
+          await this.store.put('indents', indent);
+          await this.audit(actor, 'ROUND2_WITHDRAWN', { title: `Round 2 application withdrawn: ${app.vendor_name}`, indent, sku_code: item.sku_code });
+          return { application: app };
+        }
       }
       throw notFound('Application not found');
     });
   }
 
-  reviewRound2(actor, { sku_code, application_id, action, note }) {
+  reviewRound2(actor, { indent_id, sku_code, application_id, action, note }) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, sku_code);
       const queue = this.pendingQueue(item);
       const app = item.round2.applications.find((a) => a.id === application_id);
@@ -1083,9 +1118,9 @@ export class Engine {
     });
   }
 
-  sendSos(actor, { sku_code }) {
+  sendSos(actor, { indent_id, sku_code }) {
     return this.mutate(async () => {
-      const indent = this._requireIndent();
+      const indent = this._requireIndent(actor, indent_id);
       const item = this._item(indent, sku_code);
       const d = this.deriveItem(indent, item);
       if (d.remaining <= 0) throw conflict('Item is already covered');

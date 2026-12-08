@@ -6,11 +6,25 @@ import { aboveTarget } from './engine.js';
 
 const pct = (a, b) => (b > 0 ? round2((a / b) * 100) : 0);
 
+/** FR-37: the city a board shows (asked-for city if the user works in it, else their first) + the city switcher. */
+function cityScope(engine, user, city) {
+  const mine = engine.userCities(user);
+  const shown = mine.find((c) => c.toLowerCase() === String(city || '').toLowerCase()) || mine.find((c) => engine.activeIndent(c)) || mine[0];
+  const picked = user.role === 'VENDOR' ? engine.vendor(user.vendor_id)?.cities : user.cities;
+  return {
+    city: shown,
+    my_cities: mine.map((c) => ({ name: c, indent: engine.activeIndent(c)?.number || null })),
+    all_cities: engine.settings().cities.map((c) => c.name),
+    needs_cities: user.role !== 'ADMIN' && !picked?.length,
+  };
+}
+
 // ------------------------------------------------------------------ staff
-export function staffBoard(engine) {
-  const indent = engine.activeIndent();
+export function staffBoard(engine, user, city) {
+  const scope = cityScope(engine, user, city);
+  const indent = engine.activeIndent(scope.city);
   const s = engine.settings();
-  if (!indent) return { indent: null, settings: publicSettings(s), server_time: engine.iso() };
+  if (!indent) return { ...scope, indent: null, settings: publicSettings(s), server_time: engine.iso() };
   const vendorsById = new Map(engine.vendors().map((v) => [v.id, v]));
   const contacts = new Map(); // FR-33: suppliers who carry at least one line, for direct WhatsApp
   const items = indent.items.map((item) => {
@@ -80,6 +94,7 @@ export function staffBoard(engine) {
     };
   });
   return {
+    ...scope,
     indent: indentMeta(indent),
     items,
     vendor_contacts: [...contacts.values()],
@@ -192,11 +207,13 @@ export function indentKpis(engine, indent) {
 }
 
 // ------------------------------------------------------------------ supplier
-export function vendorBoard(engine, vendorId) {
-  const vendor = engine.vendor(vendorId);
-  const indent = engine.activeIndent();
+export function vendorBoard(engine, user, city) {
+  const vendor = engine.vendor(user.vendor_id);
+  const scope = cityScope(engine, user, city);
+  const indent = engine.activeIndent(scope.city);
   const s = engine.settings();
   const base = {
+    ...scope,
     vendor: vendorProfile(engine, vendor),
     release_reasons: s.release_reasons,
     rate_cap_pct: s.max_over_target_pct,
@@ -343,8 +360,8 @@ export function vendorDirectory(engine) {
   });
 }
 
-export function indentHistory(engine) {
-  return engine.indentsNewestFirst().map((indent) => ({
+export function indentHistory(engine, user) {
+  return engine.indentsNewestFirst().filter((indent) => engine.canManageCity(user, indent.city)).map((indent) => ({
     ...indentMeta(indent),
     summary: summarise(engine, indent),
     kpis: indentKpis(engine, indent),

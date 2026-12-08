@@ -42,7 +42,7 @@ export default function Round2({ board }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {notOpen.length > 0 && (
-            <Button variant="warning" busy={busy === 'all'} onClick={() => run('all', () => api('/staff/round2/open', { method: 'POST', body: {} }), (r) => `Round 2 opened for ${r.opened.length} SKU(s)`)}>
+            <Button variant="warning" busy={busy === 'all'} onClick={() => run('all', () => api('/staff/round2/open', { method: 'POST', body: { indent_id: board.indent.id } }), (r) => `Round 2 opened for ${r.opened.length} SKU(s)`)}>
               <Zap className="size-4" /> Open Round 2 for all gaps ({notOpen.length})
             </Button>
           )}
@@ -102,12 +102,12 @@ export default function Round2({ board }) {
                 {i.remaining_qty > 0 ? <Badge tone="red">Short {qty(i.remaining_qty, i.unit)}</Badge> : <Badge tone="green">Covered</Badge>}
                 <Badge tone={i.round2.status === 'ACTIVE' ? 'amber' : 'slate'}>Round 2 {i.round2.status.toLowerCase()}</Badge>
                 {i.round2.status !== 'ACTIVE' && i.remaining_qty > 0 && (
-                  <Button size="sm" variant="warning" busy={busy === `o${i.sku_code}`} onClick={() => run(`o${i.sku_code}`, () => api('/staff/round2/open', { method: 'POST', body: { sku_codes: [i.sku_code] } }), 'Round 2 opened')}>
+                  <Button size="sm" variant="warning" busy={busy === `o${i.sku_code}`} onClick={() => run(`o${i.sku_code}`, () => api('/staff/round2/open', { method: 'POST', body: { indent_id: board.indent.id, sku_codes: [i.sku_code] } }), 'Round 2 opened')}>
                     Open
                   </Button>
                 )}
                 {i.round2.status === 'ACTIVE' && (
-                  <Button size="sm" variant="secondary" busy={busy === `c${i.sku_code}`} onClick={() => confirm('Close Round 2 for this SKU? Waiting applications are dropped.') && run(`c${i.sku_code}`, () => api('/staff/round2/close', { method: 'POST', body: { sku_code: i.sku_code } }), 'Round 2 closed')}>
+                  <Button size="sm" variant="secondary" busy={busy === `c${i.sku_code}`} onClick={() => confirm('Close Round 2 for this SKU? Waiting applications are dropped.') && run(`c${i.sku_code}`, () => api('/staff/round2/close', { method: 'POST', body: { indent_id: board.indent.id, sku_code: i.sku_code } }), 'Round 2 closed')}>
                     Close
                   </Button>
                 )}
@@ -145,7 +145,7 @@ export default function Round2({ board }) {
                           <td className="py-1 text-right whitespace-nowrap">
                             {head && (
                               <>
-                                <Button size="sm" busy={busy === `a${a.id}`} onClick={() => run(`a${a.id}`, () => api('/staff/round2/review', { method: 'POST', body: { sku_code: i.sku_code, application_id: a.id, action: 'ACCEPT' } }), 'Accepted — supplier notified')}>
+                                <Button size="sm" busy={busy === `a${a.id}`} onClick={() => run(`a${a.id}`, () => api('/staff/round2/review', { method: 'POST', body: { indent_id: board.indent.id, sku_code: i.sku_code, application_id: a.id, action: 'ACCEPT' } }), 'Accepted — supplier notified')}>
                                   <Check className="size-4" /> Accept
                                 </Button>{' '}
                                 <Button
@@ -154,7 +154,7 @@ export default function Round2({ board }) {
                                   busy={busy === `r${a.id}`}
                                   onClick={() => {
                                     const note = prompt('Reason for rejecting (shown to the supplier):', 'Rate too high');
-                                    if (note !== null) run(`r${a.id}`, () => api('/staff/round2/review', { method: 'POST', body: { sku_code: i.sku_code, application_id: a.id, action: 'REJECT', note } }), 'Rejected — next in line');
+                                    if (note !== null) run(`r${a.id}`, () => api('/staff/round2/review', { method: 'POST', body: { indent_id: board.indent.id, sku_code: i.sku_code, application_id: a.id, action: 'REJECT', note } }), 'Rejected — next in line');
                                   }}
                                 >
                                   <X className="size-4" /> Reject

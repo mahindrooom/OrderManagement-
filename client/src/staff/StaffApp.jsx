@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell } from 'lucide-react';
 import { useLiveBoard } from '../api.js';
-import { Badge, ConnectionDot, InstallApp, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
+import { Badge, CityBar, ConnectionDot, InstallApp, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
 import LiveIndent from './LiveIndent.jsx';
 import Round2 from './Round2.jsx';
 import { Vendors, SkuMaster } from './Directory.jsx';
@@ -13,6 +13,7 @@ export default function StaffApp({ user, onLogout }) {
   const [tab, setTab] = useState('live');
   const [alerts, setAlerts] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [city, setCity] = useState(null); // FR-37
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const { board, connected } = useLiveBoard('/staff/board', (a) => {
@@ -20,7 +21,7 @@ export default function StaffApp({ user, onLogout }) {
     chime(a.severity === 'critical');
     setAlerts((x) => [a, ...x].slice(0, 50));
     if (a.severity === 'critical' || a.severity === 'warning') setUnread((n) => n + 1);
-  });
+  }, city);
 
   const r2Pending = (board?.items || []).reduce((n, i) => n + i.round2.applications.filter((a) => a.status === 'PENDING').length, 0);
   const gaps = (board?.items || []).filter((i) => i.phase === 'AWARDED' && i.remaining_qty > 0).length;
@@ -92,6 +93,7 @@ export default function StaffApp({ user, onLogout }) {
             </button>
           )}
         </div>
+        <CityBar board={board} onCity={setCity} canPick={!isAdmin} />
         <PushPrompt compact />
         <InstallApp />
         {tab === 'live' && <LiveIndent board={board} isAdmin={isAdmin} alerts={alerts} goR2={() => setTab('r2')} />}
