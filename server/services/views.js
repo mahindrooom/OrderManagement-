@@ -12,8 +12,11 @@ export function staffBoard(engine) {
   const s = engine.settings();
   if (!indent) return { indent: null, settings: publicSettings(s), server_time: engine.iso() };
   const vendorsById = new Map(engine.vendors().map((v) => [v.id, v]));
+  const contacts = new Map(); // FR-33: suppliers who carry at least one line, for direct WhatsApp
   const items = indent.items.map((item) => {
     const d = engine.deriveItem(indent, item);
+    const carriers = engine.catalogVendorsFor(item, { city: indent.city });
+    for (const v of carriers) contacts.set(v.id, { id: v.id, name: v.name, phone: v.phone || '' });
     const provisional = new Map(d.lines.map((l) => [l.quote.id, l]));
     const quotes = item.quotes
       .map((q) => ({
@@ -59,7 +62,8 @@ export function staffBoard(engine) {
       cost: d.cost,
       best_rate: active.length ? Math.min(...active.map((q) => q.rate)) : null,
       quote_count: active.length,
-      catalogue_vendor_count: engine.catalogVendorsFor(item, { city: indent.city }).length,
+      catalogue_vendor_count: carriers.length,
+      catalogue_vendor_ids: carriers.map((v) => v.id),
       components: item.components,
       quotes,
       awards: (() => {
@@ -78,6 +82,7 @@ export function staffBoard(engine) {
   return {
     indent: indentMeta(indent),
     items,
+    vendor_contacts: [...contacts.values()],
     summary: summarise(engine, indent),
     kpis: indentKpis(engine, indent),
     settings: publicSettings(s),

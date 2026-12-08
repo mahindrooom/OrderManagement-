@@ -1,4 +1,4 @@
-import { Zap, Check, X, Share2, CheckCircle2 } from 'lucide-react';
+import { Zap, Check, X, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { api } from '../api.js';
 import { Badge, Button, Card, Empty, cx, inr, istMs, qty, useAction } from '../ui.jsx';
 
@@ -12,11 +12,22 @@ export default function Round2({ board }) {
   const gaps = short.filter((i) => i.remaining_qty > 0);
   const notOpen = gaps.filter((i) => i.round2.status !== 'ACTIVE');
 
-  const waText = encodeURIComponent(
-    `Pluckk Round 2 — still needed for ${board.indent.number}:\n` +
-      gaps.map((i) => `• ${i.item_name}: ${qty(i.remaining_qty, i.unit)}${i.target_rate != null ? ` (target ₹${i.target_rate})` : ''}`).join('\n') +
-      `\nApply in the Pluckk app: ${location.origin}`,
-  );
+  // FR-33: one WhatsApp message per supplier, listing only the gaps that supplier carries.
+  const waPhone = (p) => {
+    const d = String(p || '').replace(/\D/g, '');
+    return d.length === 10 ? `91${d}` : d.length === 11 && d.startsWith('0') ? `91${d.slice(1)}` : d;
+  };
+  const recipients = (board.vendor_contacts || [])
+    .map((v) => ({ ...v, items: gaps.filter((i) => i.catalogue_vendor_ids?.includes(v.id)) }))
+    .filter((v) => v.items.length)
+    .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
+  const uncovered = gaps.filter((i) => !i.catalogue_vendor_ids?.length);
+  const waLink = (v) =>
+    `https://wa.me/${waPhone(v.phone)}?text=${encodeURIComponent(
+      `Pluckk Round 2: ${board.indent.number}. Can you supply these?\n` +
+        v.items.map((i) => `• ${i.item_name}: ${qty(i.remaining_qty, i.unit)}${i.target_rate != null ? ` (target ₹${i.target_rate})` : ''}`).join('\n') +
+        `\nApply in the Pluckk app: ${location.origin}`,
+    )}`;
 
   return (
     <div className="space-y-4">
@@ -35,13 +46,40 @@ export default function Round2({ board }) {
               <Zap className="size-4" /> Open Round 2 for all gaps ({notOpen.length})
             </Button>
           )}
-          {gaps.length > 0 && (
-            <a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-              <Share2 className="size-4" /> Share gaps on WhatsApp
-            </a>
-          )}
         </div>
       </Card>
+
+      {gaps.length > 0 && (
+        <Card className="p-4">
+          <div className="font-bold">Message suppliers on WhatsApp</div>
+          <p className="text-sm text-slate-600">Each button opens that supplier's chat with only the gaps they supply (from their catalogue). Press send in WhatsApp.</p>
+          <div className="mt-3 divide-y divide-slate-100">
+            {recipients.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <div className="font-semibold">{v.name}</div>
+                  <div className="truncate text-xs text-slate-500">
+                    {v.items.length} product(s): {v.items.slice(0, 4).map((i) => i.item_name).join(', ')}{v.items.length > 4 ? ' …' : ''}
+                  </div>
+                </div>
+                {v.phone ? (
+                  <a href={waLink(v)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                    <MessageCircle className="size-4" /> WhatsApp
+                  </a>
+                ) : (
+                  <span className="text-xs text-slate-500">No phone saved</span>
+                )}
+              </div>
+            ))}
+            {recipients.length === 0 && <p className="py-2 text-sm text-slate-500">No supplier in this city has these products in their catalogue.</p>}
+          </div>
+          {uncovered.length > 0 && (
+            <p className="mt-2 text-xs text-amber-700">
+              {uncovered.length} gap(s) no supplier carries: {uncovered.slice(0, 5).map((i) => i.item_name).join(', ')}{uncovered.length > 5 ? ' …' : ''}
+            </p>
+          )}
+        </Card>
+      )}
 
       {short.length === 0 && (
         <Empty icon={CheckCircle2} title="Every SKU is covered">

@@ -156,3 +156,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC3: While PENDING, sign-in shows "being reviewed" and creates no session; after REJECTED it shows the reason and allows a new application.
 - AC4: Sourcing/Admin list pending applications and approve (creates an active supplier with the form data) or reject (reason required); suppliers cannot; every decision is audited.
 - AC5: After approval, the same Google sign-in creates a VENDOR session.
+
+### FR-33 Direct WhatsApp to the suppliers of each gap (Traces: BR-05; owner request 2026-12-08)
+- Gaps & Round 2 lists every supplier whose catalogue carries at least one gap; each has a WhatsApp button that opens their chat with only their gap products (qty, target) and the app link. Replaces the single "share all gaps" message.
+- AC1: Each line on the staff board names the suppliers (city + catalogue) who carry it.
+- AC2: The supplier list carries each supplier's phone; a 10-digit number is sent with +91. Suppliers without a phone show "No phone saved".
+- AC3: Gaps that no supplier carries are listed separately.

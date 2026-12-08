@@ -167,3 +167,29 @@ test('FR-30 AC1: a faked X-Forwarded-For header does not reset the limit (TRUST_
   }
   assert.equal(statuses.at(-1), 429);
 });
+
+test('FR-33 AC1/AC2: staff board lists, per line, only the suppliers who carry it, with their WhatsApp number', async (t) => {
+  const { engine } = await boot(t);
+  await engine.importSkus(ADMIN, PRODUCTS);
+  const corn = await engine.onboardVendor(ADMIN, { name: 'Corn Co', email: 'corn@x.test', phone: '9820111223' });
+  const papaya = await engine.onboardVendor(ADMIN, { name: 'Papaya Co', email: 'papaya@x.test', phone: '+919820222334' });
+  await engine.onboardVendor(ADMIN, { name: 'Idle Co', email: 'idle@x.test', phone: '9000000000' });
+  await engine.setCatalog(ADMIN, corn.id, ['R-111111103HZ']);
+  await engine.setCatalog(ADMIN, papaya.id, ['R-111111272AA']);
+  const { rows } = validateIndentRows(
+    [
+      { sku_code: 'R-111111103AM', sku_name: 'American Sweet Corn', buy_uom: 'ea', total_quantity_buy_uom: '6' },
+      { sku_code: 'R-111111272AA', sku_name: 'Papaya Raw', buy_uom: 'ea', total_quantity_buy_uom: '2' },
+    ],
+    engine.skuMap(),
+  );
+  await engine.createIndent(ADMIN, { rows, city: 'Mumbai' });
+  const board = staffBoard(engine);
+  const ids = Object.fromEntries(board.items.map((i) => [i.item_name, i.catalogue_vendor_ids]));
+  assert.deepEqual(ids, { 'American Sweet Corn': [corn.id], 'Papaya Raw': [papaya.id] }, 'AC1 only carriers per line');
+  assert.deepEqual(
+    board.vendor_contacts.map((v) => [v.name, v.phone]).sort(),
+    [['Corn Co', '9820111223'], ['Papaya Co', '+919820222334']],
+    'AC2 contacts: carriers only, with phone',
+  );
+});
