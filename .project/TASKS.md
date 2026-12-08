@@ -13,4 +13,5 @@
 | T-008 | Round 2: WhatsApp each supplier only their gaps | FR-33 | claude | done |
 | T-009 | Zoho vendor onboarding form before applying; finance approval message | FR-34 | claude | done |
 | T-011 | Install-as-app banner (PWA) | FR-35 | claude | done |
+| T-012 | Phone alerts: test alert, shared-phone re-link, high urgency | FR-36 | claude | done |
 | T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |

@@ -176,3 +176,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: Where no prompt is available (iPhone Safari, in-app browsers) the button shows the Add to Home Screen steps.
 - AC3: The manifest has 192 and 512 px PNG icons; "Not now" hides the banner for the session.
 
+### FR-36 Phone alerts reliable (Traces: BR-04, FR-35; owner request 2026-12-08)
+- AC1: "Turn on alerts" sends a test alert to that phone; once on, "Send a test alert to this phone" is available; POST /push/test sends only to the caller's registered phones (409 if none).
+- AC2: A phone's alert registration follows whoever is signed in on it (re-linked on each app load).
+- AC3: Every push is sent with urgency high (night alerts must not wait for Android Doze).
+

@@ -1,6 +1,6 @@
 import { useEffect, useState, createContext, useContext, useCallback, useRef } from 'react';
 import { X, Loader2, BellRing, Wifi, WifiOff, Smartphone } from 'lucide-react';
-import { pushSupport, enablePush, hasPushSubscription } from './api.js';
+import { api, pushSupport, enablePush, hasPushSubscription, syncPush } from './api.js';
 
 export const cx = (...c) => c.filter(Boolean).join(' ');
 export const inr = (n) => (n === null || n === undefined || n === '' ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
@@ -264,9 +264,21 @@ export function PushPrompt({ compact }) {
   const support = pushSupport();
   useEffect(() => {
     if (!support.ok) return setState('unsupported');
-    hasPushSubscription().then((on) => setState(on ? 'on' : 'off'));
+    hasPushSubscription().then((on) => {
+      setState(on ? 'on' : 'off');
+      if (on) syncPush();
+    });
   }, [support.ok]);
-  if (state === 'on' || state === 'checking') return null;
+  if (state === 'checking') return null;
+  if (state === 'on')
+    return (
+      <button
+        className="text-xs font-semibold text-brand-700 hover:underline"
+        onClick={() => api('/push/test', { method: 'POST' }).then(() => toast({ title: 'Test alert sent', body: 'It should appear on this phone in a few seconds.' }), (e) => toast({ severity: 'error', title: e.message }))}
+      >
+        Send a test alert to this phone
+      </button>
+    );
   if (state === 'unsupported')
     return compact ? null : <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{support.reason}</div>;
   return (
@@ -283,7 +295,8 @@ export function PushPrompt({ compact }) {
           try {
             await enablePush();
             setState('on');
-            toast({ title: 'Alerts are on', body: 'You will get lock-screen notifications.' });
+            await api('/push/test', { method: 'POST' }).catch(() => {});
+            toast({ title: 'Alerts are on', body: 'A test alert was sent to this phone.' });
           } catch (e) {
             toast({ severity: 'error', title: 'Could not turn on alerts', body: e.message });
           } finally {

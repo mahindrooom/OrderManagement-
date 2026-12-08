@@ -72,17 +72,24 @@ export class Notifier {
     this.io?.to(room).emit('alert', { id: crypto.randomUUID(), at: new Date().toISOString(), severity: msg.severity || 'info', title: msg.title, body: msg.body });
   }
 
+  /** FR-36: a test alert to the caller's own phones; returns how many were registered. */
+  test(user) {
+    return this._push((s) => s.user_id === user.id, { title: 'Pluckk alerts are working', body: 'You will get alerts like this even when the app is closed.', tag: 'test' });
+  }
+
   _push(filter, msg) {
     const subs = this.store.all('subscriptions').filter(filter);
-    if (!subs.length) return;
+    if (!subs.length) return 0;
     const payload = JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag || undefined, url: '/', severity: msg.severity || 'info' });
     // Fire-and-forget: never block a business action on a phone being reachable.
+    // FR-36: every alert here is time-critical (night bidding), so ask for immediate delivery (Android Doze).
     for (const sub of subs) {
-      webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: msg.severity === 'critical' ? 'high' : 'normal' }).catch((err) => {
+      webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' }).catch((err) => {
         if (err.statusCode === 404 || err.statusCode === 410) this.store.remove('subscriptions', sub.id).catch(() => {});
         else this.log.warn('[push] send failed', err.statusCode || err.message);
       });
     }
+    return subs.length;
   }
 }
 

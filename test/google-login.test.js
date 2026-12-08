@@ -150,3 +150,24 @@ test('FR-03: a Google key rotated in after the cache was filled is fetched once 
   assert.equal(r.user.role, 'SOURCING');
   assert.equal(calls, 2);
 });
+
+test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared phone follows the current login', async (t) => {
+  const { base } = await boot(t, { demoLogins: ['om.mahindroo@pluckk.co.in', 'om.mahindroo16@gmail.com'], sourcingEmails: ['om.mahindroo16@gmail.com'] });
+  const login = async (email) => (await (await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })).json()).token;
+  const post = async (url, token, body) => {
+    const r = await fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
+    return { status: r.status, body: await r.json() };
+  };
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const subscription = { endpoint: 'https://push.invalid/phone-1', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  const admin = await login('om.mahindroo@pluckk.co.in');
+  const sourcing = await login('om.mahindroo16@gmail.com');
+  assert.equal((await post('/push/test', admin)).status, 409, 'no phone registered yet');
+  await post('/push/subscribe', admin, { subscription });
+  assert.deepEqual((await post('/push/test', admin)).body, { sent: 1 }, 'AC1');
+  await post('/push/subscribe', sourcing, { subscription }); // same phone, next login re-links it
+  assert.equal((await post('/push/test', admin)).status, 409, 'AC2 old login no longer gets this phone');
+  assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1 }, 'AC2 current login does');
+});
+

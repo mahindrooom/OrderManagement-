@@ -123,6 +123,17 @@ export async function enablePush() {
   return true;
 }
 
+/** FR-36: re-link this phone's existing subscription to whoever is signed in now (shared phones). */
+export async function syncPush() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+  } catch {
+    /* best effort */
+  }
+}
+
 export async function hasPushSubscription() {
   try {
     const reg = await navigator.serviceWorker.getRegistration('/sw.js');
