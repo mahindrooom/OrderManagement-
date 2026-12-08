@@ -80,7 +80,7 @@ test('FR-03 AC3: an onboarded but deactivated supplier is refused', async (t) =>
 
 test('FR-03 AC4: email-code login is offered only when codes can be delivered', async (t) => {
   const off = await boot(t);
-  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, vendor_form_url: config.vendorFormUrl, email_login: false, demo_logins: [], cities: ['Mumbai'] });
+  assert.deepEqual(await (await fetch(`${off.base}/auth/config`)).json(), { google_client_id: CLIENT_ID, vendor_form_url: config.vendorFormUrl, email_login: false, demo_logins: [], cities: ['Mumbai', 'Pune', 'Bangalore'] });
   const dev = await boot(t, { otpDevEcho: true });
   assert.equal((await (await fetch(`${dev.base}/auth/config`)).json()).email_login, true);
   const smtp = await boot(t, { smtp: { url: 'smtps://x%40y.z:p@smtp.example.com:465' } });

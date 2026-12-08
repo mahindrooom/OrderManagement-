@@ -31,7 +31,12 @@ export const DEFAULT_SETTINGS = {
   close_time_ist: '05:00',
   delivery_hub: 'Turbhe APMC Gate 2, Navi Mumbai',
   arrival_cutoff_ist: '08:30',
-  cities: [{ name: 'Mumbai', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: 'Turbhe APMC Gate 2, Navi Mumbai', rules: [] }],
+  // Pune and Bangalore added 2026-12-08 (owner); their delivery hubs are set in Settings.
+  cities: [
+    { name: 'Mumbai', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: 'Turbhe APMC Gate 2, Navi Mumbai', rules: [] },
+    { name: 'Pune', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: '', rules: [] },
+    { name: 'Bangalore', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: '', rules: [] },
+  ],
   max_over_target_pct: null, // null = no cap; quotes above target are flagged only
   rating_weights: { ...DEFAULT_WEIGHTS },
   auto_round2_on_gap: true, // open Round 2 automatically at cut-off / on post-cut-off release
