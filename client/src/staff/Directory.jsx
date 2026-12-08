@@ -230,15 +230,16 @@ function VendorForm({ v, cities = [], onClose, onDone }) {
         </Field>
         {cities.length > 1 && (
           <div>
-            <div className="mb-1 text-xs font-semibold text-slate-600">Supplies cities (none ticked = all cities)</div>
+            <div className="mb-1 text-xs font-semibold text-slate-600">City (a supplier belongs to one city)</div>
             <div className="flex flex-wrap gap-3">
               {cities.map((c) => (
                 <label key={c} className="flex items-center gap-1.5 text-sm">
                   <input
-                    type="checkbox"
+                    type="radio"
+                    name="vendor-city"
                     className="size-4 accent-brand-600"
                     checked={f.cities.includes(c)}
-                    onChange={(e) => setF({ ...f, cities: e.target.checked ? [...f.cities, c] : f.cities.filter((x) => x !== c) })}
+                    onChange={() => setF({ ...f, cities: [c] })}
                   />
                   {c}
                 </label>

@@ -117,3 +117,30 @@ test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', as
   await new Promise((r) => setTimeout(r, 200));
   assert.ok(pAlerts.some((x) => x.startsWith('Shortfall')), 'now alerted for Mumbai');
 });
+
+test('FR-38 AC1/AC2: a supplier belongs to one city; staff may keep several', async (t) => {
+  const { engine, call, login } = await boot(t);
+  await assert.rejects(engine.onboardVendor(ADMIN, { name: 'Two', email: 'two@x.test', cities: ['Mumbai', 'Pune'] }), /one city only/, 'AC1 onboard');
+  const v = await engine.onboardVendor(ADMIN, { name: 'One', email: SUPPLIER, cities: ['Pune'] });
+  await assert.rejects(engine.updateVendor(ADMIN, v.id, { cities: ['Mumbai', 'Pune'] }), /one city only/, 'AC1 edit');
+  await assert.rejects(engine.importVendors(ADMIN, [{ name: 'Csv', email: 'csv@x.test', cities: 'Mumbai;Pune' }]), /one city only/, 'AC1 CSV');
+  const sup = await login(SUPPLIER);
+  assert.equal((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai', 'Pune'] })).status, 400, 'AC2 supplier picks two');
+  assert.deepEqual((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai'] })).json.cities, ['Mumbai'], 'AC2 supplier picks one');
+  const buyer = await login(PUNE_BUYER);
+  assert.deepEqual((await call('PUT', '/api/me/cities', buyer, { cities: ['Mumbai', 'Pune'] })).json.cities, ['Mumbai', 'Pune'], 'AC2 staff keep several');
+});
+
+test('FR-38 AC3: renaming a city by case (mumbai -> Mumbai) keeps suppliers, staff and indents linked', async (t) => {
+  const { engine, rows, login, call } = await boot(t);
+  await engine.updateSettings(ADMIN, { cities: [{ ...CITIES[0], name: 'mumbai' }, CITIES[1]] });
+  const v = await engine.onboardVendor(ADMIN, { name: 'One', email: SUPPLIER, cities: ['mumbai'] });
+  const buyer = await login(MUMBAI_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['mumbai'] });
+  const ind = await engine.createIndent(ADMIN, { rows: rows(10), city: 'mumbai' });
+  await engine.updateSettings(ADMIN, { cities: CITIES }); // rename to "Mumbai"
+  assert.deepEqual(engine.vendor(v.id).cities, ['Mumbai']);
+  assert.equal(engine.store.get('indents', ind.id).city, 'Mumbai');
+  const user = engine.store.find('users', (u) => u.email === MUMBAI_BUYER);
+  assert.deepEqual([user.cities, engine.userCities(user)], [['Mumbai'], ['Mumbai']]);
+});

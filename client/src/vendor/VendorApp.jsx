@@ -73,7 +73,7 @@ export default function VendorApp({ user, onLogout }) {
           <div className="hidden items-center justify-end md:flex">
             <ConnectionDot connected={connected} />
           </div>
-          <CityBar board={board} onCity={setCity} canPick />
+          <CityBar board={board} onCity={setCity} canPick single />
           <PushPrompt />
           <InstallApp />
           {error && !board && <Card className="p-4 text-sm text-red-700">{error}</Card>}

@@ -89,6 +89,20 @@ export class Engine {
       this._syncWindow(indent);
       await this.store.put('indents', indent);
     }
+    await this._canonCities();
+  }
+
+  /** Stored city names follow Settings' spelling, so renaming "mumbai" to "Mumbai" keeps every link. */
+  async _canonCities() {
+    const names = this.settings().cities.map((c) => c.name);
+    const canon = (c) => names.find((n) => n.toLowerCase() === String(c).toLowerCase()) || c;
+    const fixList = (l) => (Array.isArray(l) && l.some((c) => canon(c) !== c) ? l.map(canon) : null);
+    for (const kind of ['vendors', 'users', 'applications'])
+      for (const d of this.store.all(kind)) {
+        const fixed = fixList(d.cities);
+        if (fixed) await this.store.put(kind, { ...d, cities: fixed });
+      }
+    for (const i of this.store.all('indents')) if (i.city && canon(i.city) !== i.city) await this.store.put('indents', { ...i, city: canon(i.city) });
   }
 
   // ------------------------------------------------------------------ basics
@@ -152,7 +166,8 @@ export class Engine {
   userCities(user) {
     const all = this.settings().cities.map((c) => c.name);
     const mine = user.role === 'VENDOR' ? this.vendor(user.vendor_id)?.cities : user.cities;
-    return user.role === 'ADMIN' || !mine?.length ? all : all.filter((c) => mine.includes(c));
+    const picked = (mine || []).map((c) => String(c).toLowerCase());
+    return user.role === 'ADMIN' || !picked.length ? all : all.filter((c) => picked.includes(c.toLowerCase()));
   }
   canManageCity(user, city) {
     return this.userCities(user).some((c) => c.toLowerCase() === String(city).toLowerCase());
@@ -317,6 +332,7 @@ export class Engine {
         }
         if (!next.cities.length) throw bad('Keep at least one city');
       }
+      const renamed = patch.cities !== undefined;
       if (patch.max_over_target_pct !== undefined) {
         const v = patch.max_over_target_pct;
         if (v === null || v === '') next.max_over_target_pct = null;
@@ -330,6 +346,7 @@ export class Engine {
       }
       if (patch.auto_round2_on_gap !== undefined) next.auto_round2_on_gap = Boolean(patch.auto_round2_on_gap);
       await this.store.put('meta', next);
+      if (renamed) await this._canonCities();
       await this.audit(actor, 'SETTINGS_UPDATED', { title: 'Settings updated', data: patch });
       return next;
     });
@@ -388,7 +405,7 @@ export class Engine {
         name: name.slice(0, 100),
         email,
         phone: String(body.phone || '').trim().slice(0, 20),
-        cities: this._cleanVendorCities(body.cities),
+        cities: this._oneCity(body.cities),
         supplied_skus: supplied,
         ratings: { quality: 3, price: 3, fill_rate: 3, delivery_time: 3 },
         active: true,
@@ -418,7 +435,7 @@ export class Engine {
         name: text(body.name, 100),
         contact_person: text(body.contact_person, 100),
         phone: text(body.phone, 20),
-        cities: this._cleanVendorCities(body.cities),
+        cities: this._oneCity(body.cities),
         supplies: text(body.supplies, 500),
         notes: text(body.notes, 500),
         vendor_form_submitted: body.vendor_form_submitted === true, // FR-34: applicant's word; finance checks Zoho
@@ -470,6 +487,12 @@ export class Engine {
     const known = this.settings().cities.map((c) => c.name);
     return [...new Set(list.map((c) => known.find((k) => k.toLowerCase() === String(c).toLowerCase())).filter(Boolean))];
   }
+  /** FR-38: a supplier belongs to one city. */
+  _oneCity(list) {
+    const cities = this._cleanVendorCities(list);
+    if (cities.length > 1) throw bad('A supplier belongs to one city only. Pick one.');
+    return cities;
+  }
 
   updateVendor(actor, vendorId, body) {
     return this.mutate(async () => {
@@ -479,7 +502,7 @@ export class Engine {
       if (body.name !== undefined) next.name = String(body.name).trim().slice(0, 100) || v.name;
       if (body.phone !== undefined) next.phone = String(body.phone).trim().slice(0, 20);
       if (body.active !== undefined) next.active = Boolean(body.active);
-      if (body.cities !== undefined) next.cities = this._cleanVendorCities(body.cities);
+      if (body.cities !== undefined) next.cities = this._oneCity(body.cities);
       await this.store.put('vendors', next);
       await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body });
       return next;
@@ -490,7 +513,7 @@ export class Engine {
   setMyCities(actor, list) {
     return this.mutate(async () => {
       if (actor.role === 'ADMIN') throw bad('Admin works in every city');
-      const cities = this._cleanVendorCities(list);
+      const cities = actor.role === 'VENDOR' ? this._oneCity(list) : this._cleanVendorCities(list);
       if (!cities.length) throw bad('Pick at least one city');
       if (actor.role === 'VENDOR') await this.store.put('vendors', { ...this.vendor(actor.vendor_id), cities });
       else await this.store.put('users', { ...this.store.get('users', actor.id), cities });
@@ -583,6 +606,7 @@ export class Engine {
         const cityList = list(r.cities);
         const badCity = cityList.filter((c) => !cities.some((k) => k.toLowerCase() === c.toLowerCase()));
         if (badCity.length) errors.push(`Line ${line}: unknown city ${badCity.join(', ')} (Settings has ${cities.join(', ')})`);
+        else if (cityList.length > 1) errors.push(`Line ${line}: a supplier belongs to one city only (${cityList.join(', ')})`);
         return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
       });
       if (errors.length) throw bad(`Nothing imported. Fix these rows: ${errors.join('; ')}`);

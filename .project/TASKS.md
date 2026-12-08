@@ -15,4 +15,5 @@
 | T-011 | Install-as-app banner (PWA) | FR-35 | claude | done |
 | T-012 | Phone alerts: test alert, shared-phone re-link, high urgency | FR-36 | claude | done |
 | T-013 | City-based access: users pick cities; one active indent per city | FR-37, D-009 | claude | review |
+| T-014 | One city per supplier; case-safe city rename | FR-38 | claude | done |
 | T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |

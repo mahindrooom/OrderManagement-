@@ -111,11 +111,11 @@ function SupplierApplication({ application, cities, formUrl, onDone }) {
       </Field>
       {cities.length > 1 && (
         <div>
-          <div className="mb-1 text-xs font-semibold text-slate-600">Cities you supply</div>
+          <div className="mb-1 text-xs font-semibold text-slate-600">City you supply *</div>
           <div className="flex flex-wrap gap-3">
             {cities.map((c) => (
               <label key={c} className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" className="size-4 accent-brand-600" checked={f.cities.includes(c)} onChange={(e) => setF({ ...f, cities: e.target.checked ? [...f.cities, c] : f.cities.filter((x) => x !== c) })} />
+                <input type="radio" name="apply-city" required className="size-4 accent-brand-600" checked={f.cities.includes(c)} onChange={() => setF({ ...f, cities: [c] })} />
                 {c}
               </label>
             ))}

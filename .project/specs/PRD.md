@@ -188,3 +188,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC3: A supplier picks the cities they supply (one or more) and can change them. They see, quote and apply only on indents of those cities, one city at a time (switch when they hold several).
 - AC4: Staff alerts about an indent (shortfall, cut-off, Round 2 applicant) reach only staff who manage that indent's city (Admin always).
 - AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then the server treats an empty list as all cities, as before.
+
+### FR-38 One city per supplier; safe city renames (Traces: FR-37; D-009 amended)
+- AC1: Onboarding, editing, CSV import and supplier applications refuse more than one city for a supplier.
+- AC2: A supplier picks one city (radio); Sourcing users may pick several.
+- AC3: Renaming a city by case in Settings (mumbai -> Mumbai) re-spells it on suppliers, staff, applications and indents, so nobody loses access.
+

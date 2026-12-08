@@ -59,3 +59,4 @@
 - Decision: users pick their own cities (Sourcing: user record; supplier: vendor record), several allowed. One active indent per city. Indent actions carry indent_id; the server checks the indent's city against the caller's cities. Admin = all cities. Empty list still = all cities (existing suppliers keep working); the app asks the user to pick.
 - Rejected: Admin assigning cities to Sourcing (owner: Sourcing picks their own). One combined board across cities (each city has its own cut-offs; one city at a time keeps screens unchanged).
 - Affects: FR-37, PRD non-goal "multi-city indents in parallel" (now only multi-DC within a city)
+- Amended 2026-12-08 by owner: a supplier belongs to ONE city (staff may keep several). City names are matched case-insensitively and re-spelled to Settings on rename (FR-38).

@@ -343,14 +343,14 @@ export function useAction() {
 }
 
 /** FR-37: switch between the cities this user works in, and pick them (asked on first use). */
-export function CityBar({ board, onCity, canPick }) {
+export function CityBar({ board, onCity, canPick, single }) {
   const [busy, run] = useAction();
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState(null);
   if (!board?.my_cities) return null;
   const open = board.needs_cities || editing;
   const chosen = picked || (board.needs_cities ? [] : board.my_cities.map((c) => c.name));
-  const toggle = (c) => setPicked(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
+  const toggle = (c) => setPicked(single ? [c] : chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]); // FR-38: suppliers pick one
   const save = async () => {
     // Reload so the live connection re-joins the alert rooms of the new cities.
     if (await run('cities', () => api('/me/cities', { method: 'PUT', body: { cities: chosen } }), 'Cities saved')) location.reload();
@@ -371,17 +371,17 @@ export function CityBar({ board, onCity, canPick }) {
         ))}
         {canPick && (
           <button onClick={() => setEditing(true)} className="text-xs font-semibold text-brand-700 underline">
-            My cities
+            {single ? 'My city' : 'My cities'}
           </button>
         )}
       </div>
       {canPick && open && (
-        <Modal title="Which cities do you work in?" onClose={() => (board.needs_cities ? null : setEditing(false))}>
+        <Modal title={single ? 'Which city do you supply?' : 'Which cities do you work in?'} onClose={() => (board.needs_cities ? null : setEditing(false))}>
           <div className="space-y-3 text-sm">
             <p className="text-slate-600">You will see indents, alerts and orders only for these cities. You can change this any time.</p>
             {board.all_cities.map((c) => (
               <label key={c} className="flex items-center gap-2 font-semibold">
-                <input type="checkbox" className="size-4 accent-brand-600" checked={chosen.includes(c)} onChange={() => toggle(c)} /> {c}
+                <input type={single ? 'radio' : 'checkbox'} name="my-cities" className="size-4 accent-brand-600" checked={chosen.includes(c)} onChange={() => toggle(c)} /> {c}
               </label>
             ))}
             <Button className="w-full" busy={busy === 'cities'} disabled={!chosen.length} onClick={save}>
