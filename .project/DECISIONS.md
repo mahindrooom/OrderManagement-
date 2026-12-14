@@ -67,4 +67,5 @@
 - Decision: a Sourcing user picks one city once (first use); later changes only via Admin (Settings -> Sourcing team). Sourcing with no city sees no indent and no supplier until they pick. Staff supplier actions (list, onboard, edit, catalogue, import, applications) are limited to the staff member's city; suppliers with no city stay visible to all staff so one can be assigned. Before cut-off a supplier sees only their own quote: no winning/outbid status, no likely award, no live "still needed" figure (all derived from rivals' quotes).
 - Rejected: capping re-quotes (still leaks a signal per quote).
 - Supersedes: D-009 "Sourcing picks their own cities, several allowed" and its rejected option "Admin assigning cities to Sourcing".
-- Affects: FR-37 AC2/AC5, FR-38 AC2, FR-40, FR-41, BR-02
+- Affects: FR-37 AC2/AC3/AC5, FR-38 AC2, FR-40, FR-41, FR-42, BR-02
+- Amended 2026-12-14 by owner: the audit log is limited to the staff member's city, and suppliers also set their city once (FR-42).

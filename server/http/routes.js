@@ -169,6 +169,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
       sku: req.query.sku || undefined,
       before: req.query.before || undefined,
       limit: Math.min(Number(req.query.limit) || 100, 500),
+      // FR-42 AC1: Sourcing sees their city's entries and every-city ones; Admin sees all.
+      cities: req.user.role === 'ADMIN' ? undefined : [...engine.userCities(req.user).map((c) => c.toLowerCase()), '*'],
     }),
   })));
 

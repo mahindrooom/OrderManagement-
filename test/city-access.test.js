@@ -122,7 +122,7 @@ test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', as
 test('FR-38 AC1/AC2 + FR-40 AC1: a supplier belongs to one city; Sourcing picks one city once', async (t) => {
   const { engine, call, login } = await boot(t);
   await assert.rejects(engine.onboardVendor(ADMIN, { name: 'Two', email: 'two@x.test', cities: ['Mumbai', 'Pune'] }), /one city only/, 'AC1 onboard');
-  const v = await engine.onboardVendor(ADMIN, { name: 'One', email: SUPPLIER, cities: ['Pune'] });
+  const v = await engine.onboardVendor(ADMIN, { name: 'One', email: SUPPLIER });
   await assert.rejects(engine.updateVendor(ADMIN, v.id, { cities: ['Mumbai', 'Pune'] }), /one city only/, 'AC1 edit');
   await assert.rejects(engine.importVendors(ADMIN, [{ name: 'Csv', email: 'csv@x.test', cities: 'Mumbai;Pune' }]), /one city only/, 'AC1 CSV');
   const sup = await login(SUPPLIER);
@@ -169,4 +169,23 @@ test('FR-38 AC3: renaming a city by case (mumbai -> Mumbai) keeps suppliers, sta
   assert.equal(engine.store.get('indents', ind.id).city, 'Mumbai');
   const user = engine.store.find('users', (u) => u.email === MUMBAI_BUYER);
   assert.deepEqual([user.cities, engine.userCities(user)], [['Mumbai'], ['Mumbai']]);
+});
+
+test('FR-42 AC1/AC2: audit log limited to the Sourcing city; a supplier sets its city once', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  await engine.onboardVendor(ADMIN, { name: 'Mum V', email: 'mum@x.test', cities: ['Mumbai'] });
+  await engine.onboardVendor(ADMIN, { name: 'Pune V', email: 'pune@x.test', cities: ['Pune'] });
+  await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  const titles = (await call('GET', '/api/staff/audit', buyer)).json.entries.map((e) => e.title);
+  assert.ok(titles.includes('Onboarded supplier Pune V'), 'AC1 own city');
+  assert.ok(titles.includes('Settings updated'), 'AC1 every-city entry');
+  assert.ok(!titles.some((x) => x.includes('Mum V') || x.includes('Mumbai')), 'AC1 no Mumbai entries');
+  const v = await engine.onboardVendor(ADMIN, { name: 'Sup', email: SUPPLIER });
+  const sup = await login(SUPPLIER);
+  assert.equal((await call('PUT', '/api/me/cities', sup, { cities: ['Pune'] })).status, 200, 'AC2 first pick');
+  assert.equal((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai'] })).status, 403, 'AC2 then refused');
+  assert.equal((await call('PATCH', `/api/staff/vendors/${v.id}`, buyer, { phone: '+919800000002' })).status, 200, 'AC2 staff of that city still edit');
+  assert.deepEqual((await engine.updateVendor(ADMIN, v.id, { cities: ['Mumbai'] })).cities, ['Mumbai'], 'AC2 Admin moves it');
 });

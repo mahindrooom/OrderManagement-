@@ -206,7 +206,7 @@ async function nightCycle(t, storeCfg) {
   assert.deepEqual(hist.map((h) => [h.sku_code, h.awarded_qty, h.released_qty, h.committed_qty]), [[POT, 50, 20, 30]]);
 
   // --- audit is complete and survives restart
-  const allAudit = (await call('GET', '/api/staff/audit?limit=500', { token: src })).json.entries;
+  const allAudit = (await call('GET', '/api/staff/audit?limit=500', { token: admin })).json.entries; // Admin sees every entry (FR-42 AC1)
   assert.ok(allAudit.length > 20);
   await ctx.close();
   ctx = await createApp(cfg, { clock, log: quietLog });
@@ -215,5 +215,5 @@ async function nightCycle(t, storeCfg) {
   board = (await call('GET', '/api/staff/board', { token: src })).json;
   assert.equal(board.indent.window.status, 'LOCKED', 'state survives restart; token still valid');
   assert.equal(board.items.find((i) => i.sku_code === POT).allocated_qty, 100);
-  assert.equal((await call('GET', '/api/staff/audit?limit=500', { token: src })).json.entries.length, allAudit.length);
+  assert.equal((await call('GET', '/api/staff/audit?limit=500', { token: admin })).json.entries.length, allAudit.length);
 }

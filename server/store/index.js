@@ -116,8 +116,9 @@ class JsonStore extends BaseStore {
     }
     return this._flushing;
   }
-  async queryAudit({ indentId, type, sku, limit = 100, before } = {}) {
+  async queryAudit({ indentId, type, sku, limit = 100, before, cities } = {}) {
     let rows = this.audit;
+    if (cities) rows = rows.filter((r) => cities.includes(r.city_key)); // FR-42 AC1
     if (indentId) rows = rows.filter((r) => r.indent_id === indentId);
     if (type) rows = rows.filter((r) => r.type === type);
     if (sku) rows = rows.filter((r) => r.sku_code === sku);
@@ -165,8 +166,9 @@ class MongoStore extends BaseStore {
   _appendAudit(entry) {
     return this.auditCol.insertOne({ ...entry, _id: entry.id });
   }
-  async queryAudit({ indentId, type, sku, limit = 100, before } = {}) {
+  async queryAudit({ indentId, type, sku, limit = 100, before, cities } = {}) {
     const q = {};
+    if (cities) q.city_key = { $in: cities }; // FR-42 AC1
     if (indentId) q.indent_id = indentId;
     if (type) q.type = type;
     if (sku) q.sku_code = sku;

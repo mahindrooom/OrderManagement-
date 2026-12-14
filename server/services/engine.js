@@ -184,7 +184,9 @@ export class Engine {
     return this.store.all('indents').sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
-  async audit(actor, type, { title, message, severity = 'info', indent, sku_code, data } = {}) {
+  /** city: the city an entry belongs to ('*' = every city, e.g. settings; none = Admin only). FR-42 AC1 */
+  async audit(actor, type, { title, message, severity = 'info', indent, sku_code, data, city } = {}) {
+    const cityKey = indent?.city || city;
     const entry = {
       id: newId('log'),
       at: this.iso(),
@@ -193,6 +195,7 @@ export class Engine {
       title,
       message: message || '',
       indent_id: indent?.id || null,
+      city_key: cityKey ? String(cityKey).toLowerCase() : null,
       sku_code: sku_code || null,
       actor: { id: actor.id, email: actor.email, role: actor.role, name: actor.name, vendor_id: actor.vendor_id || null },
       data: data || null,
@@ -355,7 +358,7 @@ export class Engine {
       if (patch.auto_round2_on_gap !== undefined) next.auto_round2_on_gap = Boolean(patch.auto_round2_on_gap);
       await this.store.put('meta', next);
       if (renamed) await this._canonCities();
-      await this.audit(actor, 'SETTINGS_UPDATED', { title: 'Settings updated', data: patch });
+      await this.audit(actor, 'SETTINGS_UPDATED', { title: 'Settings updated', data: patch, city: '*' });
       return next;
     });
   }
@@ -390,7 +393,7 @@ export class Engine {
         await this.store.put('indents', indent);
         touched ||= indent;
       }
-      await this.audit(actor, prev ? 'SKU_UPDATED' : 'SKU_CREATED', { title: `${prev ? 'Updated' : 'Added'} SKU ${code}`, sku_code: code, indent: touched, data: sku });
+      await this.audit(actor, prev ? 'SKU_UPDATED' : 'SKU_CREATED', { title: `${prev ? 'Updated' : 'Added'} SKU ${code}`, sku_code: code, indent: touched, data: sku, city: '*' });
       return sku;
     });
   }
@@ -422,7 +425,7 @@ export class Engine {
         created_by: actor.email,
       };
       await this.store.put('vendors', vendor);
-      await this.audit(actor, 'VENDOR_ONBOARDED', { title: `Onboarded supplier ${vendor.name}`, data: { id: vendor.id, email } });
+      await this.audit(actor, 'VENDOR_ONBOARDED', { title: `Onboarded supplier ${vendor.name}`, data: { id: vendor.id, email }, city: vendor.cities[0] });
       return vendor;
     }
   }
@@ -460,7 +463,7 @@ export class Engine {
       if (!app.cities.length) throw bad('Pick at least one city you supply');
       await this.store.put('applications', app);
       const actor = { id: `applicant:${email}`, email, role: 'APPLICANT', name: app.name };
-      await this.audit(actor, 'APPLICATION_SUBMITTED', { title: `Supplier application: ${app.name}`, message: `${email} · ${app.phone}`, data: { application_id: app.id } });
+      await this.audit(actor, 'APPLICATION_SUBMITTED', { title: `Supplier application: ${app.name}`, message: `${email} · ${app.phone}`, data: { application_id: app.id }, city: app.cities[0] });
       this.notifier.staff({ severity: 'warning', title: 'New supplier application', body: `${app.name} (${email}) wants to supply. Review it under Suppliers.`, tag: `app-${app.id}` });
       return { id: app.id, status: app.status };
     });
@@ -480,13 +483,13 @@ export class Engine {
         const vendor = existing || (await this._createVendor(actor, { name: app.name, email: app.email, phone: app.phone, cities: app.cities }));
         await this.store.put('vendors', { ...vendor, application_profile: profile });
         await this.store.put('applications', { ...app, status: 'APPROVED', reviewed_at: this.iso(), reviewed_by: actor.email, review_note: why || null, vendor_id: vendor.id });
-        await this.audit(actor, 'APPLICATION_APPROVED', { severity: 'success', title: `Application approved: ${app.name}`, data: { application_id: id, vendor_id: vendor.id } });
+        await this.audit(actor, 'APPLICATION_APPROVED', { severity: 'success', title: `Application approved: ${app.name}`, data: { application_id: id, vendor_id: vendor.id }, city: app.cities[0] });
         return { status: 'APPROVED', vendor_id: vendor.id };
       }
       if (action === 'REJECT') {
         if (!why) throw bad('Give a reason; the applicant will see it');
         await this.store.put('applications', { ...app, status: 'REJECTED', reviewed_at: this.iso(), reviewed_by: actor.email, review_note: why });
-        await this.audit(actor, 'APPLICATION_REJECTED', { severity: 'warning', title: `Application rejected: ${app.name}`, message: why, data: { application_id: id } });
+        await this.audit(actor, 'APPLICATION_REJECTED', { severity: 'warning', title: `Application rejected: ${app.name}`, message: why, data: { application_id: id }, city: app.cities[0] });
         return { status: 'REJECTED' };
       }
       throw bad('action must be APPROVE or REJECT');
@@ -515,7 +518,7 @@ export class Engine {
       if (body.active !== undefined) next.active = Boolean(body.active);
       if (body.cities !== undefined) this._checkVendorCity(actor, (next.cities = this._oneCity(body.cities)));
       await this.store.put('vendors', next);
-      await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body });
+      await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body, city: next.cities?.[0] });
       return next;
     });
   }
@@ -524,12 +527,13 @@ export class Engine {
   setMyCities(actor, list) {
     return this.mutate(async () => {
       if (actor.role === 'ADMIN') throw bad('Admin works in every city');
-      if (actor.role !== 'VENDOR' && this.store.get('users', actor.id)?.cities?.length) throw forbidden('Your city is set. Ask an Admin to change it.'); // FR-40 AC1
+      const current = actor.role === 'VENDOR' ? this.vendor(actor.vendor_id)?.cities : this.store.get('users', actor.id)?.cities;
+      if (current?.length) throw forbidden(actor.role === 'VENDOR' ? 'Your city is set. Ask Pluckk to change it.' : 'Your city is set. Ask an Admin to change it.'); // FR-40 AC1, FR-42 AC2
       const cities = this._oneCity(list);
       if (!cities.length) throw bad('Pick a city');
       if (actor.role === 'VENDOR') await this.store.put('vendors', { ...this.vendor(actor.vendor_id), cities });
       else await this.store.put('users', { ...this.store.get('users', actor.id), cities });
-      await this.audit(actor, 'CITIES_UPDATED', { title: `${actor.email} works in ${cities.join(', ')}`, data: { cities } });
+      await this.audit(actor, 'CITIES_UPDATED', { title: `${actor.email} works in ${cities.join(', ')}`, data: { cities }, city: cities[0] });
       return { cities };
     });
   }
@@ -545,7 +549,7 @@ export class Engine {
       const cities = this._oneCity(list);
       if (!cities.length) throw bad('Pick a city');
       await this.store.put('users', { ...u, cities });
-      await this.audit(actor, 'CITIES_UPDATED', { title: `${u.email} now works in ${cities[0]}`, data: { user_id: u.id, cities } });
+      await this.audit(actor, 'CITIES_UPDATED', { title: `${u.email} now works in ${cities[0]}`, data: { user_id: u.id, cities }, city: cities[0] });
       return { id: u.id, cities };
     });
   }
@@ -564,6 +568,7 @@ export class Engine {
         title: `Catalogue updated: ${v.name}`,
         message: `${clean.length} SKUs`,
         data: { vendor_id: v.id, added: clean.filter((s) => !v.supplied_skus.includes(s)), removed: v.supplied_skus.filter((s) => !clean.includes(s)) },
+        city: v.cities?.[0],
       });
       return clean;
     });
@@ -580,7 +585,7 @@ export class Engine {
         next[k] = round2(n);
       }
       await this.store.put('vendors', { ...v, ratings: next, ratings_updated_at: this.iso(), ratings_updated_by: actor.email });
-      await this.audit(actor, 'RATINGS_UPDATED', { title: `Ratings updated: ${v.name}`, data: { before: v.ratings, after: next } });
+      await this.audit(actor, 'RATINGS_UPDATED', { title: `Ratings updated: ${v.name}`, data: { before: v.ratings, after: next }, city: v.cities?.[0] });
       return next;
     });
   }
@@ -606,7 +611,7 @@ export class Engine {
       if (!seen.size) throw bad('No rows with sku_code and a product name found');
       await this.store.putMany('skus', changed);
       this._groups = null;
-      await this.audit(actor, 'SKU_IMPORTED', { title: `Product list imported: ${added} new, ${changed.length - added} updated`, message: `${seen.size} rows read`, data: { added, updated: changed.length - added, rows: seen.size } });
+      await this.audit(actor, 'SKU_IMPORTED', { title: `Product list imported: ${added} new, ${changed.length - added} updated`, message: `${seen.size} rows read`, data: { added, updated: changed.length - added, rows: seen.size }, city: '*' });
       return { rows: seen.size, added, updated: changed.length - added, unchanged: seen.size - changed.length };
     });
   }
@@ -653,7 +658,7 @@ export class Engine {
       });
       await this.store.putMany('vendors', docs);
       const created = plan.filter((p) => !p.existing).length;
-      await this.audit(actor, 'VENDORS_IMPORTED', { title: `Supplier import: ${created} new, ${docs.length - created} updated`, data: { emails: docs.map((d) => d.email) } });
+      await this.audit(actor, 'VENDORS_IMPORTED', { title: `Supplier import: ${created} new, ${docs.length - created} updated`, data: { emails: docs.map((d) => d.email) }, city: actor.role === 'ADMIN' ? null : actor.cities?.[0] });
       return { created, updated: docs.length - created };
     });
   }
@@ -1197,7 +1202,7 @@ export class Engine {
   resetDemo(actor) {
     return this.mutate(async () => {
       for (const i of this.store.all('indents')) await this.store.remove('indents', i.id);
-      await this.audit(actor, 'DEMO_RESET', { severity: 'warning', title: 'Demo data reset: all indents removed' });
+      await this.audit(actor, 'DEMO_RESET', { severity: 'warning', title: 'Demo data reset: all indents removed', city: '*' });
       return { ok: true };
     });
   }
