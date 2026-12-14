@@ -52,7 +52,7 @@
 - Not built: Zoho webhook on form submit (would replace the tick box; needs a Zoho plan with webhooks).
 - Rejected: copying the Zoho form into our app (bank/KYC data would then live in two places).
 - Affects: FR-32, FR-34
-
+- Amended 2026-12-14: owner confirmed the WMS stores its data in the company MySQL (managed with phpMyAdmin). Plan: read approved vendors and GRNs straight from it with a read-only login (T-015), instead of a WMS API or parsing emails.
 
 ## D-009 City-based access; one active indent per city - 2026-12-08 - Accepted
 - Context: owner: Sourcing and suppliers each work only in their own cities; several cities run their nightly indent at once.
