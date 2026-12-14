@@ -16,6 +16,7 @@
 | T-012 | Phone alerts: test alert, shared-phone re-link, high urgency | FR-36 | claude | done |
 | T-013 | City-based access: users pick cities; one active indent per city | FR-37, D-009 | claude | review |
 | T-014 | One city per supplier; case-safe city rename | FR-38 | claude | done |
-| T-015 | Read WMS data (approved vendors, GRNs) directly from the WMS MySQL, read-only (blocked: table structure, read-only login, network access from Render). Replaces the email/API plan | FR-34, D-008 | - | todo |
+| T-015 | Sync approved suppliers from the WMS MySQL supplier table, read-only (blocked: table name, approval column, sample values, read-only login, network access) | FR-34, D-008 | - | todo |
+| T-017 | GRNs from WMS emails: vendorportal@ mailbox CC'd, Apps Script posts parsed GRN to the app (blocked: sample GRN emails, sender address, mailbox) | D-008 | - | todo |
 | T-016 | Login: Already a supplier / New vendor | FR-39 | claude | done |
 | T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |
