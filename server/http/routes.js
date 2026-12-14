@@ -68,7 +68,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   })));
   r.post('/auth/apply', ipLimit, wrap((req) => auth.submitApplication(req.body?.apply_token, req.body?.form)));
   r.post('/auth/demo', wrap((req) => auth.loginDemo(req.body?.email)));
-  r.post('/auth/google', wrap((req) => auth.loginWithGoogle(req.body?.credential)));
+  r.post('/auth/google', ipLimit, wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
   r.put('/me/cities', anyone, wrap((req) => engine.setMyCities(req.user, req.body?.cities))); // FR-37
@@ -95,7 +95,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     return { sent };
   }));
   r.post('/push/unsubscribe', anyone, wrap(async (req) => {
-    await notifier.unsubscribe(req.body?.endpoint);
+    await notifier.unsubscribe(req.user, req.body?.endpoint);
     return { ok: true };
   }));
 
@@ -210,7 +210,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
 const cell = (v) => {
   let s = v === null || v === undefined ? '' : String(v);
   // Block spreadsheet formula injection, but leave phone numbers like +91… alone.
-  if (typeof v !== 'number' && (/^[=@\t\r]/.test(s) || /^[+-][^\d\s]/.test(s))) s = `'${s}`;
+  if (typeof v !== 'number' && (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?[\d\s().]+$/.test(s)))) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const toCsv = (rows) => '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');

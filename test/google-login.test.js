@@ -160,10 +160,11 @@ test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared ph
   };
   const ecdh = crypto.createECDH('prime256v1');
   ecdh.generateKeys();
-  const subscription = { endpoint: 'https://push.invalid/phone-1', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/test-phone-1', keys: { p256dh: ecdh.getPublicKey('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
   const admin = await login('om.mahindroo@pluckk.co.in');
   const sourcing = await login('om.mahindroo16@gmail.com');
   assert.equal((await post('/push/test', admin)).status, 409, 'no phone registered yet');
+  assert.equal((await post('/push/subscribe', admin, { subscription: { ...subscription, endpoint: 'https://169.254.169.254/x' } })).status, 500, 'non push-service hosts are refused');
   await post('/push/subscribe', admin, { subscription });
   assert.deepEqual((await post('/push/test', admin)).body, { sent: 1 }, 'AC1');
   await post('/push/subscribe', sourcing, { subscription }); // same phone, next login re-links it

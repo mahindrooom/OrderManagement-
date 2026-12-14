@@ -38,6 +38,9 @@ export async function createApp(cfg, { clock, log = console, fetchJwks } = {}) {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('X-Frame-Options', 'DENY'); // no clickjacking of the login page
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    if (cfg.isProd) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     next();
   });
   app.use('/api', buildRouter({ engine, auth, notifier, store, cfg, emailLogin: hasMail || cfg.otpDevEcho }));

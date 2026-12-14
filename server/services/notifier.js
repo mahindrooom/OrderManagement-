@@ -5,6 +5,8 @@
 import * as webpush from 'web-push';
 import crypto from 'node:crypto';
 
+const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'];
+
 export class Notifier {
   constructor({ store, cfg, log = console }) {
     this.store = store;
@@ -39,6 +41,10 @@ export class Notifier {
 
   async subscribe(user, subscription) {
     if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new Error('Invalid push subscription');
+    // Only browser push services: stops the server being used to call arbitrary hosts (SSRF).
+    let host = '';
+    try { const u = new URL(subscription.endpoint); host = u.protocol === 'https:' && !u.port ? u.hostname : ''; } catch { /* invalid URL */ }
+    if (!PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) throw new Error('Invalid push subscription');
     const id = crypto.createHash('sha256').update(subscription.endpoint).digest('hex').slice(0, 32);
     await this.store.put('subscriptions', {
       id,
@@ -51,8 +57,8 @@ export class Notifier {
     });
   }
 
-  async unsubscribe(endpoint) {
-    const sub = this.store.find('subscriptions', (s) => s.endpoint === endpoint);
+  async unsubscribe(user, endpoint) {
+    const sub = this.store.find('subscriptions', (s) => s.endpoint === endpoint && s.user_id === user.id);
     if (sub) await this.store.remove('subscriptions', sub.id);
   }
 

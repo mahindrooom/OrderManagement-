@@ -141,7 +141,7 @@ export class Auth {
   submitApplication(applyToken, form) {
     let claims;
     try {
-      claims = jwt.verify(String(applyToken || ''), this.secret);
+      claims = jwt.verify(String(applyToken || ''), this.secret, { algorithms: ['HS256'] });
     } catch {
       throw new AppError(401, 'This application link has expired. Sign in with Google again.');
     }
@@ -186,7 +186,7 @@ export class Auth {
   userFromToken(token) {
     if (!token) return null;
     try {
-      const { sub, purpose } = jwt.verify(token, this.secret);
+      const { sub, purpose } = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
       if (purpose) return null; // an apply pass (FR-32) is never a session
       const user = this.store.get('users', sub);
       if (!user) return null;
