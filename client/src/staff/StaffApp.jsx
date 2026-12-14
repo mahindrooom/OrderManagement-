@@ -93,7 +93,7 @@ export default function StaffApp({ user, onLogout }) {
             </button>
           )}
         </div>
-        <CityBar board={board} onCity={setCity} canPick={!isAdmin} />
+        <CityBar board={board} onCity={setCity} canPick={!isAdmin && board?.needs_cities} single hint={CityBar.STAFF_HINT} />
         <PushPrompt compact />
         <InstallApp />
         {tab === 'live' && <LiveIndent board={board} isAdmin={isAdmin} alerts={alerts} goR2={() => setTab('r2')} />}

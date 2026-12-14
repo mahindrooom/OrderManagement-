@@ -167,7 +167,15 @@ export class Engine {
     const all = this.settings().cities.map((c) => c.name);
     const mine = user.role === 'VENDOR' ? this.vendor(user.vendor_id)?.cities : user.cities;
     const picked = (mine || []).map((c) => String(c).toLowerCase());
-    return user.role === 'ADMIN' || !picked.length ? all : all.filter((c) => picked.includes(c.toLowerCase()));
+    if (user.role === 'ADMIN' || (!picked.length && user.role === 'VENDOR')) return all;
+    return all.filter((c) => picked.includes(c.toLowerCase())); // FR-40 AC3: Sourcing with no city sees none
+  }
+  /** FR-40 AC4: staff act on a supplier/application of their own city; one with no city is open to all staff. */
+  canManageVendorCity(user, cities) {
+    return user.role === 'ADMIN' || !cities?.length || this.canManageCity(user, cities[0]);
+  }
+  _checkVendorCity(actor, cities) {
+    if (actor.role !== 'VENDOR' && !this.canManageVendorCity(actor, cities)) throw forbidden(`You do not work in ${cities[0]}.`);
   }
   canManageCity(user, city) {
     return this.userCities(user).some((c) => c.toLowerCase() === String(city).toLowerCase());
@@ -397,6 +405,7 @@ export class Engine {
       if (!name) throw bad('Supplier name is required');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('A valid email is required (used for login OTP)');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('A supplier with this email already exists');
+      this._checkVendorCity(actor, this._oneCity(body.cities));
       if (this.store.find('users', (u) => u.email === email && u.role !== 'VENDOR')) throw conflict('This email belongs to a Pluckk staff login');
       const skus = this.skuMap();
       const supplied = [...new Set((body.supplied_skus || []).map((s) => String(s).toUpperCase()))].filter((s) => skus.has(s));
@@ -462,6 +471,7 @@ export class Engine {
       const app = this.store.get('applications', id);
       if (!app) throw notFound('Application not found');
       if (app.status !== 'PENDING') throw conflict(`Application is already ${app.status.toLowerCase()}`);
+      this._checkVendorCity(actor, app.cities);
       const why = String(note || '').trim().slice(0, 300);
       if (action === 'APPROVE') {
         // Onboarded meanwhile (e.g. CSV import): link to that supplier instead of failing.
@@ -498,11 +508,12 @@ export class Engine {
     return this.mutate(async () => {
       const v = this.vendor(vendorId);
       if (!v) throw notFound('Supplier not found');
+      this._checkVendorCity(actor, v.cities);
       const next = { ...v };
       if (body.name !== undefined) next.name = String(body.name).trim().slice(0, 100) || v.name;
       if (body.phone !== undefined) next.phone = String(body.phone).trim().slice(0, 20);
       if (body.active !== undefined) next.active = Boolean(body.active);
-      if (body.cities !== undefined) next.cities = this._oneCity(body.cities);
+      if (body.cities !== undefined) this._checkVendorCity(actor, (next.cities = this._oneCity(body.cities)));
       await this.store.put('vendors', next);
       await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body });
       return next;
@@ -513,12 +524,29 @@ export class Engine {
   setMyCities(actor, list) {
     return this.mutate(async () => {
       if (actor.role === 'ADMIN') throw bad('Admin works in every city');
-      const cities = actor.role === 'VENDOR' ? this._oneCity(list) : this._cleanVendorCities(list);
-      if (!cities.length) throw bad('Pick at least one city');
+      if (actor.role !== 'VENDOR' && this.store.get('users', actor.id)?.cities?.length) throw forbidden('Your city is set. Ask an Admin to change it.'); // FR-40 AC1
+      const cities = this._oneCity(list);
+      if (!cities.length) throw bad('Pick a city');
       if (actor.role === 'VENDOR') await this.store.put('vendors', { ...this.vendor(actor.vendor_id), cities });
       else await this.store.put('users', { ...this.store.get('users', actor.id), cities });
       await this.audit(actor, 'CITIES_UPDATED', { title: `${actor.email} works in ${cities.join(', ')}`, data: { cities } });
       return { cities };
+    });
+  }
+
+  /** FR-40 AC2: Admin lists Sourcing users and sets each one's city. */
+  staffUsers() {
+    return this.store.all('users').filter((u) => u.role === 'SOURCING').map((u) => ({ id: u.id, email: u.email, name: u.name || '', cities: u.cities || [] }));
+  }
+  setStaffCity(actor, userId, list) {
+    return this.mutate(async () => {
+      const u = this.store.get('users', userId);
+      if (!u || u.role !== 'SOURCING') throw notFound('Sourcing user not found');
+      const cities = this._oneCity(list);
+      if (!cities.length) throw bad('Pick a city');
+      await this.store.put('users', { ...u, cities });
+      await this.audit(actor, 'CITIES_UPDATED', { title: `${u.email} now works in ${cities[0]}`, data: { user_id: u.id, cities } });
+      return { id: u.id, cities };
     });
   }
 
@@ -527,6 +555,7 @@ export class Engine {
       if (actor.role === 'VENDOR' && actor.vendor_id !== vendorId) throw forbidden('You can only edit your own catalogue');
       const v = this.vendor(vendorId);
       if (!v) throw notFound('Supplier not found');
+      this._checkVendorCity(actor, v.cities);
       if (!Array.isArray(skuCodes)) throw bad('supplied_skus must be a list of SKU codes');
       const skus = this.skuMap();
       const clean = [...new Set(skuCodes.map((s) => String(s).toUpperCase()))].filter((s) => skus.has(s) && skus.get(s).active !== false);
@@ -607,6 +636,7 @@ export class Engine {
         const badCity = cityList.filter((c) => !cities.some((k) => k.toLowerCase() === c.toLowerCase()));
         if (badCity.length) errors.push(`Line ${line}: unknown city ${badCity.join(', ')} (Settings has ${cities.join(', ')})`);
         else if (cityList.length > 1) errors.push(`Line ${line}: a supplier belongs to one city only (${cityList.join(', ')})`);
+        else if (!this.canManageVendorCity(actor, cityList) || (existing && !this.canManageVendorCity(actor, existing.cities))) errors.push(`Line ${line}: ${email} is outside your city`);
         return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
       });
       if (errors.length) throw bad(`Nothing imported. Fix these rows: ${errors.join('; ')}`);
@@ -764,7 +794,7 @@ export class Engine {
     if (d.remaining > 0)
       this.notifier.vendors(
         this.catalogVendorsFor(item, { except: vendor.id, city: indent.city }).map((v) => v.id),
-        { title: `${item.item_name}: ${d.remaining} ${item.unit} needed`, body: `Quantity re-opened.${tgt(item)} Quote before ${fmtIst(Date.parse(item.closes_at))}.`, tag: `reopen-${item.sku_code}` },
+        { title: `${item.item_name}: quotes welcome`, body: `Quantity re-opened.${tgt(item)} Quote before ${fmtIst(Date.parse(item.closes_at))}.`, tag: `reopen-${item.sku_code}` }, // FR-41: no live cover figure while bidding is open
       );
   }
 

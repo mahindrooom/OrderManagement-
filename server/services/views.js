@@ -22,7 +22,7 @@ function cityScope(engine, user, city) {
 // ------------------------------------------------------------------ staff
 export function staffBoard(engine, user, city) {
   const scope = cityScope(engine, user, city);
-  const indent = engine.activeIndent(scope.city);
+  const indent = scope.city ? engine.activeIndent(scope.city) : null; // FR-40 AC3
   const s = engine.settings();
   if (!indent) return { ...scope, indent: null, settings: publicSettings(s), server_time: engine.iso() };
   const vendorsById = new Map(engine.vendors().map((v) => [v.id, v]));
@@ -225,14 +225,10 @@ export function vendorBoard(engine, user, city) {
     .map((item) => {
       const d = engine.deriveItem(indent, item);
       const mine = item.quotes.find((q) => q.vendor_id === vendor.id);
-      const myLine = d.lines.find((l) => l.quote.vendor_id === vendor.id);
       const myAwards = item.awards.filter((a) => a.vendor_id === vendor.id);
       const myApps = item.round2.applications.filter((a) => a.vendor_id === vendor.id);
       const queue = engine.pendingQueue(item);
-      let standing = null;
-      if (d.phase === 'PROVISIONAL' && mine?.status === 'ACTIVE') {
-        standing = myLine?.award_qty >= mine.qty ? 'WINNING' : myLine?.award_qty > 0 ? 'PARTIAL' : 'OUTBID';
-      }
+      const open = d.phase !== 'AWARDED'; // FR-41 AC1: before cut-off nothing derived from rivals' quotes
       return {
         sku_code: item.sku_code,
         item_name: item.item_name,
@@ -246,15 +242,13 @@ export function vendorBoard(engine, user, city) {
         arrival_cutoff_ist: item.arrival_cutoff_ist,
         arrival_cutoff_at: item.arrival_cutoff_at,
         in_catalogue: engine.carries(vendor, item),
-        // Aggregate only — never another supplier's rate, quantity or name.
-        remaining_qty: d.remaining,
-        covered: d.remaining <= 0,
+        // After cut-off only: the gap Sourcing re-offers in Round 2. Never another supplier's rate, quantity or name.
+        remaining_qty: open ? null : d.remaining,
+        covered: open ? null : d.remaining <= 0,
         phase: d.phase,
         my_quote: mine
           ? { rate: mine.rate, qty: mine.qty, status: mine.status, updated_at: mine.updated_at, result: mine.result ?? null, withdrawn_reason: mine.withdrawn_reason }
           : null,
-        my_provisional_qty: myLine?.award_qty ?? 0,
-        standing,
         my_awards: myAwards.map((a) => ({ id: a.id, qty: a.qty, rate: a.rate, source: a.source, released_qty: a.released_qty, net_qty: round3(a.qty - a.released_qty), releases: a.releases, awarded_at: a.awarded_at })),
         round2: {
           status: item.round2.status,

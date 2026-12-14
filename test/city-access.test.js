@@ -110,15 +110,16 @@ test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', as
   await new Promise((r) => setTimeout(r, 200));
   assert.ok(mAlerts.some((x) => x.startsWith('Shortfall')), 'Mumbai buyer alerted');
   assert.equal(pAlerts.length, 0, 'Pune buyer not alerted');
-  // A city change applies to an already-open connection (other tabs and phones are not reloaded).
-  await call('PUT', '/api/me/cities', pBuyer, { cities: ['Mumbai'] });
+  // An Admin city change (FR-40 AC2) applies to an already-open connection (other tabs and phones are not reloaded).
+  const pId = (await call('GET', '/api/auth/me', pBuyer)).json.user.id;
+  await engine.setStaffCity(ADMIN, pId, ['Mumbai']);
   await call('POST', '/api/vendor/quotes', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 30 });
   await call('POST', '/api/vendor/quotes/withdraw', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', reason: 'Rain' });
   await new Promise((r) => setTimeout(r, 200));
   assert.ok(pAlerts.some((x) => x.startsWith('Shortfall')), 'now alerted for Mumbai');
 });
 
-test('FR-38 AC1/AC2: a supplier belongs to one city; staff may keep several', async (t) => {
+test('FR-38 AC1/AC2 + FR-40 AC1: a supplier belongs to one city; Sourcing picks one city once', async (t) => {
   const { engine, call, login } = await boot(t);
   await assert.rejects(engine.onboardVendor(ADMIN, { name: 'Two', email: 'two@x.test', cities: ['Mumbai', 'Pune'] }), /one city only/, 'AC1 onboard');
   const v = await engine.onboardVendor(ADMIN, { name: 'One', email: SUPPLIER, cities: ['Pune'] });
@@ -128,7 +129,32 @@ test('FR-38 AC1/AC2: a supplier belongs to one city; staff may keep several', as
   assert.equal((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai', 'Pune'] })).status, 400, 'AC2 supplier picks two');
   assert.deepEqual((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai'] })).json.cities, ['Mumbai'], 'AC2 supplier picks one');
   const buyer = await login(PUNE_BUYER);
-  assert.deepEqual((await call('PUT', '/api/me/cities', buyer, { cities: ['Mumbai', 'Pune'] })).json.cities, ['Mumbai', 'Pune'], 'AC2 staff keep several');
+  assert.equal((await call('PUT', '/api/me/cities', buyer, { cities: ['Mumbai', 'Pune'] })).status, 400, 'FR-40 AC1 Sourcing picks two');
+  assert.deepEqual((await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] })).json.cities, ['Pune'], 'FR-40 AC1 first pick');
+  assert.equal((await call('PUT', '/api/me/cities', buyer, { cities: ['Mumbai'] })).status, 403, 'FR-40 AC1 then only Admin changes it');
+});
+
+test('FR-40 AC2-AC4: Admin sets a Sourcing city; Sourcing with no city sees nothing; supplier admin limited to own city', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const mumV = await engine.onboardVendor(ADMIN, { name: 'Mum V', email: 'mum@x.test', cities: ['Mumbai'] });
+  const puneV = await engine.onboardVendor(ADMIN, { name: 'Pune V', email: 'pune@x.test', cities: ['Pune'] });
+  const loose = await engine.onboardVendor(ADMIN, { name: 'No City', email: 'loose@x.test' });
+  const buyer = await login(PUNE_BUYER);
+  const noCity = (await call('GET', '/api/staff/board', buyer)).json;
+  assert.deepEqual([noCity.indent, noCity.my_cities.length], [null, 0], 'AC3 no board without a city');
+  assert.deepEqual((await call('GET', '/api/staff/vendors', buyer)).json.vendors.map((v) => v.id), [loose.id], 'AC3/AC4 only city-less suppliers');
+  const id = (await call('GET', '/api/auth/me', buyer)).json.user.id;
+  assert.equal((await call('GET', '/api/admin/staff', buyer)).status, 403, 'AC2 Admin only');
+  await engine.setStaffCity(ADMIN, id, ['Pune']);
+  assert.deepEqual(engine.staffUsers().find((u) => u.id === id).cities, ['Pune'], 'AC2');
+  assert.deepEqual((await call('GET', '/api/staff/vendors', buyer)).json.vendors.map((v) => v.name).sort(), ['No City', 'Pune V'], 'AC4 list');
+  assert.equal((await call('PATCH', `/api/staff/vendors/${mumV.id}`, buyer, { active: false })).status, 403, 'AC4 edit other city');
+  assert.equal((await call('PUT', `/api/staff/vendors/${mumV.id}/catalog`, buyer, { supplied_skus: [] })).status, 403, 'AC4 catalogue other city');
+  assert.equal((await call('PATCH', `/api/staff/vendors/${puneV.id}`, buyer, { cities: ['Mumbai'] })).status, 403, 'AC4 move to other city');
+  assert.equal((await call('PATCH', `/api/staff/vendors/${puneV.id}`, buyer, { phone: '+919800000001' })).status, 200, 'AC4 own city');
+  assert.equal((await call('POST', '/api/staff/vendors', buyer, { name: 'X', email: 'x@x.test', cities: ['Mumbai'] })).status, 403, 'AC4 onboard other city');
+  await assert.rejects(engine.importVendors({ ...engine.store.get('users', id), role: 'SOURCING' }, [{ email: 'mum@x.test', sku_codes: '' }]), /outside your city/, 'AC4 CSV');
 });
 
 test('FR-38 AC3: renaming a city by case (mumbai -> Mumbai) keeps suppliers, staff and indents linked', async (t) => {

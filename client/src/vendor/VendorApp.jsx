@@ -220,12 +220,6 @@ function ItemHead({ item, right }) {
   );
 }
 
-const STANDING = {
-  WINNING: ['You are lowest — full quantity', 'green'],
-  PARTIAL: ['Lowest for part of your quantity', 'amber'],
-  OUTBID: ['Others are cheaper right now', 'red'],
-};
-
 function QuoteCard({ item, board }) {
   const [busy, run] = useAction();
   const mine = item.my_quote?.status === 'ACTIVE' ? item.my_quote : null;
@@ -242,16 +236,8 @@ function QuoteCard({ item, board }) {
   const above = hasT && Number(rate) > item.target_rate;
 
   return (
-    <Card className={cx('p-4', item.covered && !mine && 'opacity-80')}>
-      <ItemHead
-        item={item}
-        right={
-          <div className="text-right">
-            <div className="text-xs text-slate-500">Still needed</div>
-            <div className={cx('tnum text-lg font-bold', item.covered ? 'text-brand-700' : 'text-amber-700')}>{item.covered ? 'Covered' : qty(item.remaining_qty, item.unit)}</div>
-          </div>
-        }
-      />
+    <Card className="p-4">
+      <ItemHead item={item} />
       <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <div className="rounded-lg bg-slate-50 p-2">
           <div className="text-xs text-slate-500">Pluckk target</div>
@@ -265,14 +251,10 @@ function QuoteCard({ item, board }) {
       <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-700">
         <Clock className="size-3.5" /> Bidding closes {istTime(item.closes_at)} · deliver by {item.arrival_cutoff_ist}
       </p>
-      {item.covered && !mine && <p className="mt-2 text-xs text-slate-600">Already covered by current quotes — you can still win it with a lower rate.</p>}
-      {mine && item.standing && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <Badge tone={STANDING[item.standing][1]}>{STANDING[item.standing][0]}</Badge>
-          <span className="text-slate-600">
-            Your quote {inr(mine.rate)} × {qty(mine.qty, item.unit)} · likely award <b>{qty(item.my_provisional_qty, item.unit)}</b>
-          </span>
-        </div>
+      {mine && (
+        <p className="mt-3 text-sm text-slate-600">
+          Your quote {inr(mine.rate)} × {qty(mine.qty, item.unit)}. Lowest rates win at cut-off; you’ll be told your order then.
+        </p>
       )}
       <form
         className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]"

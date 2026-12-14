@@ -61,3 +61,10 @@
 - Rejected: Admin assigning cities to Sourcing (owner: Sourcing picks their own). One combined board across cities (each city has its own cut-offs; one city at a time keeps screens unchanged).
 - Affects: FR-37, PRD non-goal "multi-city indents in parallel" (now only multi-DC within a city)
 - Amended 2026-12-08 by owner: a supplier belongs to ONE city (staff may keep several). City names are matched case-insensitively and re-spelled to Settings on rename (FR-38).
+
+## D-010 Sourcing works in one city, changed by Admin only; suppliers see only their own quote - 2026-12-14 - Accepted
+- Context: owner 2026-12-14: Sourcing looks after a single city, picked while building their profile, changeable by Admin only. Suppliers must not learn anything about other bids: supplier <-> Pluckk is 1-to-1; Sourcing talks 1-to-many.
+- Decision: a Sourcing user picks one city once (first use); later changes only via Admin (Settings -> Sourcing team). Sourcing with no city sees no indent and no supplier until they pick. Staff supplier actions (list, onboard, edit, catalogue, import, applications) are limited to the staff member's city; suppliers with no city stay visible to all staff so one can be assigned. Before cut-off a supplier sees only their own quote: no winning/outbid status, no likely award, no live "still needed" figure (all derived from rivals' quotes).
+- Rejected: capping re-quotes (still leaks a signal per quote).
+- Supersedes: D-009 "Sourcing picks their own cities, several allowed" and its rejected option "Admin assigning cities to Sourcing".
+- Affects: FR-37 AC2/AC5, FR-38 AC2, FR-40, FR-41, BR-02

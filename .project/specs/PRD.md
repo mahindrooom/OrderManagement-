@@ -184,18 +184,28 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 
 ### FR-37 City-based access: each user works in the cities they pick (Traces: BR-01, BR-02; owner request 2026-12-08; D-009)
 - AC1: One active indent per city; indents of different cities run at the same time. A new upload replaces only the active indent of its own city.
-- AC2: A Sourcing user picks their own cities (one or more) and can change them. The console shows one of their cities at a time (switch when they hold several); asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
+- AC2: A Sourcing user works in one city (FR-40; D-010). The console shows one of their cities at a time (switch when they hold several); asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
 - AC3: A supplier picks the cities they supply (one or more) and can change them. They see, quote and apply only on indents of those cities, one city at a time (switch when they hold several).
 - AC4: Staff alerts about an indent (shortfall, cut-off, Round 2 applicant) reach only staff who manage that indent's city (Admin always).
 - AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then the server treats an empty list as all cities, as before.
 
 ### FR-38 One city per supplier; safe city renames (Traces: FR-37; D-009 amended)
 - AC1: Onboarding, editing, CSV import and supplier applications refuse more than one city for a supplier.
-- AC2: A supplier picks one city (radio); Sourcing users may pick several.
+- AC2: A supplier picks one city (radio); Sourcing also has one city (FR-40).
 - AC3: Renaming a city by case in Settings (mumbai -> Mumbai) re-spells it on suppliers, staff, applications and indents, so nobody loses access.
 
 ### FR-39 Login: "Already a supplier" or "New vendor" (Traces: FR-34; owner request 2026-12-14)
 - AC1: The login page offers two options; "Already a supplier" shows the sign-in methods (Google, demo, email code).
 - AC2: "New vendor" shows the steps (onboarding form -> finance approval email -> sign in with Google, same email) and opens the Zoho onboarding form.
 - AC3: An unknown Google sign-in still gets the application flow (FR-32/FR-34) until the WMS email intake (T-015) replaces it.
+
+### FR-40 Sourcing: one city, set once, changed by Admin (Traces: FR-37, BR-01; owner request 2026-12-14; D-010)
+- AC1: A Sourcing user with no city picks exactly one on first use; after that /me/cities is refused (403, "ask an Admin").
+- AC2: Admin lists Sourcing users and sets each one's city (one).
+- AC3: Sourcing with no city gets no indent board, no supplier list, no applications.
+- AC4: Sourcing sees and changes only suppliers and applications of their own city (list, onboard, edit, catalogue, CSV import, approve/reject); others are hidden or refused (403). Suppliers with no city are visible to all staff.
+
+### FR-41 Suppliers see only their own quote before cut-off (Traces: BR-02; owner request 2026-12-14; D-010)
+- AC1: While bidding is open the supplier board carries no standing (winning/outbid), no likely award and no live remaining/covered figure; it shows the requirement and the supplier's own quote only.
+- AC2: After cut-off the supplier sees only their own award; Round 2 shows the gap Sourcing re-offers.
 

@@ -114,6 +114,7 @@ test('FR-27/FR-28 end to end: one merged line, split on the staff board and in t
   const post = (u, body) => fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
   const { dev_code } = await post('/auth/request-otp', { email: 'desk@pluckk.in' });
   const { token } = await post('/auth/verify-otp', { email: 'desk@pluckk.in', code: dev_code });
+  await fetch(`${base}/me/cities`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ cities: ['Mumbai'] }) }); // FR-40
   const csv = await (await fetch(`${base}/staff/indents/current/po.csv`, { headers: { authorization: `Bearer ${token}` } })).text();
   const lines = csv.split('\r\n').slice(1).map((l) => l.split(','));
   assert.deepEqual(lines.map((c) => [c[5], c[8], c[10]]), [['R-111111103AM', '6', '120'], ['R-111111103HZ', '4', '80']], 'FR-28 AC1: PO lines AM 6, HZ 4');

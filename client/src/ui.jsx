@@ -343,7 +343,7 @@ export function useAction() {
 }
 
 /** FR-37: switch between the cities this user works in, and pick them (asked on first use). */
-export function CityBar({ board, onCity, canPick, single }) {
+export function CityBar({ board, onCity, canPick, single, hint = 'You can change this any time.' }) {
   const [busy, run] = useAction();
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState(null);
@@ -376,9 +376,9 @@ export function CityBar({ board, onCity, canPick, single }) {
         )}
       </div>
       {canPick && open && (
-        <Modal title={single ? 'Which city do you supply?' : 'Which cities do you work in?'} onClose={() => (board.needs_cities ? null : setEditing(false))}>
+        <Modal title={single ? (hint === CityBar.STAFF_HINT ? 'Which city do you work in?' : 'Which city do you supply?') : 'Which cities do you work in?'} onClose={() => (board.needs_cities ? null : setEditing(false))}>
           <div className="space-y-3 text-sm">
-            <p className="text-slate-600">You will see indents, alerts and orders only for these cities. You can change this any time.</p>
+            <p className="text-slate-600">You will see indents, alerts and orders only for {single ? 'this city' : 'these cities'}. {hint}</p>
             {board.all_cities.map((c) => (
               <label key={c} className="flex items-center gap-2 font-semibold">
                 <input type={single ? 'radio' : 'checkbox'} name="my-cities" className="size-4 accent-brand-600" checked={chosen.includes(c)} onChange={() => toggle(c)} /> {c}
@@ -393,3 +393,4 @@ export function CityBar({ board, onCity, canPick, single }) {
     </>
   );
 }
+CityBar.STAFF_HINT = 'After this only an Admin can change it.'; // FR-40 AC1

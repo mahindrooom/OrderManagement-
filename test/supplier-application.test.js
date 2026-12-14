@@ -35,6 +35,7 @@ async function boot(t) {
 test('FR-32 AC1-AC5: apply, pending, reject with reason, re-apply, approve, then sign in as supplier', async (t) => {
   const { call, google, ctx } = await boot(t);
   const staffToken = (await call('POST', '/auth/google', { credential: idToken({ email: 'desk@pluckk.in', sub: 'g-staff', hd: 'pluckk.in' }) })).body.token;
+  await call('PUT', '/me/cities', { cities: ['Mumbai'] }, staffToken); // FR-40
 
   // AC1: unknown Google account -> no session, apply pass
   const first = await google('kisan@gmail.com', 'g-k');

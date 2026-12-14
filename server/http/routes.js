@@ -173,11 +173,11 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   })));
 
   // ---------------------------------------------------------------- staff: suppliers
-  r.get('/staff/vendors', staff, wrap(() => ({ vendors: vendorDirectory(engine) })));
+  r.get('/staff/vendors', staff, wrap((req) => ({ vendors: vendorDirectory(engine).filter((v) => engine.canManageVendorCity(req.user, v.cities)) }))); // FR-40 AC4
   r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
   r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
   r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
-  r.get('/staff/applications', staff, wrap(() => ({ applications: store.all('applications').sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
+  r.get('/staff/applications', staff, wrap((req) => ({ applications: store.all('applications').filter((a) => engine.canManageVendorCity(req.user, a.cities)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
   r.post('/staff/applications/:id/review', staff, wrap((req) => engine.reviewApplication(req.user, req.params.id, req.body || {})));
   r.post('/staff/vendors/import', staff, upload.single('file'), wrap((req) => engine.importVendors(req.user, readUpload(req).map((row) => {
     const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
@@ -189,6 +189,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
   r.get('/admin/settings', staff, wrap(() => ({ settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
+  r.get('/admin/staff', admin, wrap(() => ({ users: engine.staffUsers() }))); // FR-40 AC2
+  r.put('/admin/staff/:id/city', admin, wrap((req) => engine.setStaffCity(req.user, req.params.id, req.body?.cities)));
   r.put('/admin/settings', admin, wrap(async (req) => ({ settings: publicSettings(await engine.updateSettings(req.user, req.body || {})) })));
   r.post('/admin/demo-reset', admin, wrap(async (req) => {
     if (!cfg.demoMode) throw new AppError(403, 'Demo reset is disabled (DEMO_MODE=false)');

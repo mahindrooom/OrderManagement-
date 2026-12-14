@@ -62,12 +62,12 @@ export class Notifier {
     if (sub) await this.store.remove('subscriptions', sub.id);
   }
 
-  /** FR-37 AC4: with a city, only staff who work in it (Admin and staff with no pick: every city). */
+  /** FR-37 AC4: with a city, only staff who work in it (Admin always; Sourcing with no city: none, FR-40 AC3). */
   staff(msg, city) {
     const c = String(city || '').toLowerCase();
     const works = (role, userId) => {
       const cities = this.store.get('users', userId)?.cities; // read now: a user may have changed cities since connecting
-      return role === 'ADMIN' || (role === 'SOURCING' && (!c || !cities?.length || cities.some((x) => x.toLowerCase() === c)));
+      return role === 'ADMIN' || (role === 'SOURCING' && (!c || cities?.some((x) => x.toLowerCase() === c)));
     };
     for (const s of this.io?.sockets.sockets.values() || []) if (works(s.data.user?.role, s.data.user?.id)) s.emit('alert', this._alert(msg));
     this._push((s) => works(s.role, s.user_id), msg);

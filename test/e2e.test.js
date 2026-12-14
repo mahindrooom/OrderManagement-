@@ -66,6 +66,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal(srcS.user.role, 'SOURCING');
   const admin = adminS.token;
   const src = srcS.token;
+  assert.equal((await call('PUT', '/api/me/cities', { token: src, body: { cities: ['Mumbai'] } })).status, 200, 'FR-40 AC1 Sourcing picks one city');
   assert.equal((await call('POST', '/api/auth/request-otp', { body: { email: 'stranger@gmail.com' } })).status, 403, 'unknown supplier cannot log in');
   assert.equal((await call('GET', '/api/staff/board')).status, 401);
   const forged = 'plk_token_' + Buffer.from(JSON.stringify({ id: adminS.user.id })).toString('base64');
@@ -115,8 +116,7 @@ async function nightCycle(t, storeCfg) {
   // --- isolation: v2 must not see competitor rates, quantities or names
   const v2b = await call('GET', '/api/vendor/board', { token: vend.v2.token });
   const potV2 = v2b.json.items.find((i) => i.sku_code === POT);
-  assert.equal(potV2.standing, 'OUTBID');
-  assert.equal(potV2.remaining_qty, 0);
+  assert.deepEqual([potV2.standing, potV2.my_provisional_qty, potV2.remaining_qty, potV2.covered], [undefined, undefined, null, null], 'FR-41 AC1: no standing or live cover before cut-off');
   assert.ok(!v2b.text.includes('Vendor V1') && !v2b.text.includes('Vendor V3') && !v2b.text.includes(vend.v1.id), 'no competitor identity leaks');
   assert.ok(!/"rate":2[78]\b/.test(v2b.text), 'no competitor rate leaks');
   assert.equal((await call('GET', '/api/staff/board', { token: vend.v2.token })).status, 403);
@@ -148,7 +148,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal((await call('POST', '/api/vendor/quotes/withdraw', { token: vend.v1.token, body: { sku_code: ONI } })).status, 400, 'reason required');
   assert.equal((await call('POST', '/api/vendor/quotes/withdraw', { token: vend.v1.token, body: { sku_code: ONI, reason: 'Rate moved up at mandi' } })).status, 200);
   const sosToV2 = await alertP;
-  assert.match(sosToV2.title, /Onion.*120 kg needed/);
+  assert.equal(sosToV2.title, 'Onion Nashik Red: quotes welcome', 'FR-41 AC1: no live cover figure while bidding is open');
   sock.close();
 
   // --- 5:00 AM: scheduler locks even if it wakes late (server slept)

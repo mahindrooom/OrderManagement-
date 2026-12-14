@@ -192,6 +192,7 @@ export function SettingsPanel({ isAdmin }) {
           </fieldset>
         </form>
       </Card>
+      {isAdmin && <SourcingTeam cities={data.settings.cities.map((c) => c.name)} />}
       <Card className="space-y-1 p-4 text-sm">
         <div className="font-bold">Access & system</div>
         <div>
@@ -216,6 +217,42 @@ export function SettingsPanel({ isAdmin }) {
   );
 }
 
+
+/** FR-40 AC2: Sourcing work in one city; only Admin changes it after their first pick. */
+function SourcingTeam({ cities }) {
+  const [users, setUsers] = useState(null);
+  const [busy, run] = useAction();
+  useEffect(() => {
+    api('/admin/staff').then((d) => setUsers(d.users));
+  }, []);
+  const setCity = async (u, city) => {
+    const r = await run(u.id, () => api(`/admin/staff/${u.id}/city`, { method: 'PUT', body: { cities: [city] } }), `${u.email} now works in ${city}`);
+    if (r) setUsers(users.map((x) => (x.id === u.id ? { ...x, cities: r.cities } : x)));
+  };
+  return (
+    <Card className="space-y-2 p-4 text-sm">
+      <div className="font-bold">Sourcing team</div>
+      <p className="text-slate-500">Each Sourcing person works in one city. They pick it on first sign-in; only an Admin can change it here.</p>
+      {!users ? (
+        <div className="text-slate-500">Loading…</div>
+      ) : !users.length ? (
+        <div className="text-slate-500">No Sourcing logins yet.</div>
+      ) : (
+        users.map((u) => (
+          <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            <span className="font-semibold">{u.name || u.email}</span>
+            <select className={cx(inputCls, 'w-40')} disabled={busy === u.id} value={u.cities[0] || ''} onChange={(e) => setCity(u, e.target.value)}>
+              {!u.cities.length && <option value="">Not picked yet</option>}
+              {cities.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        ))
+      )}
+    </Card>
+  );
+}
 
 // ---------------------------------------------------------------- Cities + per-product timing rules
 const MATCH = { category: 'Category', sku_prefix: 'SKU code starts with', sku: 'Exact SKU code' };
