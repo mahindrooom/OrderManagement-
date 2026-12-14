@@ -144,6 +144,30 @@ function SupplierApplication({ application, cities, formUrl, onDone }) {
   );
 }
 
+/** FR-39: "New vendor" path: the company onboarding form, then Google sign-in once finance approves. */
+function NewVendor({ formUrl, onBack }) {
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="font-bold text-slate-900">Become a Pluckk vendor</div>
+      <ol className="list-decimal space-y-2 pl-5 text-slate-700">
+        <li>Fill Pluckk's vendor onboarding form (KYC, GST/PAN, bank details).</li>
+        <li>Pluckk finance reviews it. Once you are approved you get an email with your vendor ID.</li>
+        <li>Come back here, choose <b>Already a supplier</b> and sign in with Google using the same email you gave in the form.</li>
+      </ol>
+      {formUrl ? (
+        <a href={formUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700">
+          <ExternalLink className="size-4" /> Open vendor onboarding form
+        </a>
+      ) : (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">The onboarding form link is not set up yet. Contact Pluckk sourcing.</p>
+      )}
+      <button type="button" className="w-full text-center text-sm text-slate-600 hover:underline" onClick={onBack}>
+        Back
+      </button>
+    </div>
+  );
+}
+
 /** FR-31 (D-006): one-tap demo accounts, no passcode. */
 function DemoLogin({ accounts, onLogin }) {
   const [busy, setBusy] = useState(null);
@@ -177,6 +201,7 @@ function DemoLogin({ accounts, onLogin }) {
 export default function Login({ onLogin }) {
   const [methods, setMethods] = useState(null);
   const [application, setApplication] = useState(null);
+  const [mode, setMode] = useState('existing'); // FR-39: 'existing' supplier/staff or 'new' vendor
   // Stable callback: the Google button re-initialises whenever it changes.
   const onGoogleError = useCallback((message, data) => (data?.application ? setApplication(data.application) : setError(message)), []);
   useEffect(() => {
@@ -227,14 +252,27 @@ export default function Login({ onLogin }) {
           <p className="mt-1 text-sm text-slate-600">Nightly mandi indent, quotes and orders</p>
         </div>
         <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {!application && methods && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+              {[
+                ['existing', 'Already a supplier'],
+                ['new', 'New vendor'],
+              ].map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setMode(id)} className={`rounded-lg px-2 py-2 ${mode === id ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-600'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!application && mode === 'new' && methods && <NewVendor formUrl={methods.vendor_form_url} onBack={() => setMode('existing')} />}
           {application && <SupplierApplication application={application} cities={methods?.cities || []} formUrl={methods?.vendor_form_url} onDone={() => setApplication(null)} />}
           {!methods && <p className="text-center text-sm text-slate-500">Loading…</p>}
-          {!application && methods?.demo_logins?.length > 0 && <DemoLogin accounts={methods.demo_logins} onLogin={onLogin} />}
-          {!application && methods?.demo_logins?.length > 0 && methods.google_client_id && <div className="border-t border-slate-200" />}
-          {!application && methods?.google_client_id && (
+          {!application && mode === 'existing' && methods?.demo_logins?.length > 0 && <DemoLogin accounts={methods.demo_logins} onLogin={onLogin} />}
+          {!application && mode === 'existing' && methods?.demo_logins?.length > 0 && methods.google_client_id && <div className="border-t border-slate-200" />}
+          {!application && mode === 'existing' && methods?.google_client_id && (
             <div className="space-y-3">
               <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={onGoogleError} />
-              <p className="text-center text-xs text-slate-500">Pluckk staff: your @pluckk Google account. Suppliers: the Google account Pluckk registered for you.</p>
+              <p className="text-center text-xs text-slate-500">Pluckk staff: your @pluckk Google account. Suppliers: the Google account with the email you gave Pluckk.</p>
               {IN_APP_BROWSER && (
                 <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   <ExternalLink className="size-4 shrink-0" />
@@ -243,11 +281,11 @@ export default function Login({ onLogin }) {
               )}
             </div>
           )}
-          {methods && !methods.google_client_id && !methods.email_login && !methods.demo_logins?.length && (
+          {mode === 'existing' && methods && !methods.google_client_id && !methods.email_login && !methods.demo_logins?.length && (
             <p className="text-center text-sm text-red-700">Sign-in is not set up yet. An admin must set GOOGLE_CLIENT_ID.</p>
           )}
-          {!application && methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
-          {application || !methods?.email_login ? null : step === 'email' ? (
+          {!application && mode === 'existing' && methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
+          {application || mode !== 'existing' || !methods?.email_login ? null : step === 'email' ? (
             <form onSubmit={request} className="space-y-4">
               <Field label="Email" hint="Pluckk staff: use your @pluckk.in / @pluckk.co.in email. Suppliers: the email Pluckk registered for you.">
                 <div className="relative">

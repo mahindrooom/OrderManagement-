@@ -194,3 +194,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: A supplier picks one city (radio); Sourcing users may pick several.
 - AC3: Renaming a city by case in Settings (mumbai -> Mumbai) re-spells it on suppliers, staff, applications and indents, so nobody loses access.
 
+### FR-39 Login: "Already a supplier" or "New vendor" (Traces: FR-34; owner request 2026-12-14)
+- AC1: The login page offers two options; "Already a supplier" shows the sign-in methods (Google, demo, email code).
+- AC2: "New vendor" shows the steps (onboarding form -> finance approval email -> sign in with Google, same email) and opens the Zoho onboarding form.
+- AC3: An unknown Google sign-in still gets the application flow (FR-32/FR-34) until the WMS email intake (T-015) replaces it.
+
