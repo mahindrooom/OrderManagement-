@@ -523,6 +523,29 @@ export class Engine {
     });
   }
 
+  /** FR-44: Admin, or Sourcing of the supplier's city, removes a supplier. Past indents, POs and the audit log keep their name. */
+  removeVendor(actor, vendorId) {
+    return this.mutate(async () => {
+      const v = this.vendor(vendorId);
+      if (!v) throw notFound('Supplier not found');
+      this._checkVendorCity(actor, v.cities);
+      const busy = this.activeIndents().some((indent) =>
+        indent.items.some(
+          (item) =>
+            item.quotes.some((q) => q.vendor_id === v.id && q.status === 'ACTIVE') ||
+            item.awards.some((a) => a.vendor_id === v.id && a.qty - a.released_qty > 0) ||
+            item.round2.applications.some((a) => a.vendor_id === v.id && a.status === 'PENDING'),
+        ),
+      );
+      if (busy) throw conflict(`${v.name} has a quote or order in a live indent. Switch them off now and remove them after the indent closes.`);
+      await this.store.remove('vendors', v.id);
+      for (const u of this.store.all('users').filter((x) => x.vendor_id === v.id || x.email === v.email)) await this.store.remove('users', u.id);
+      for (const s of this.store.all('subscriptions').filter((x) => x.vendor_id === v.id)) await this.store.remove('subscriptions', s.id);
+      await this.audit(actor, 'VENDOR_REMOVED', { severity: 'warning', title: `Removed supplier ${v.name}`, message: v.email, data: { id: v.id, email: v.email }, city: v.cities?.[0] });
+      return { removed: v.id };
+    });
+  }
+
   /** FR-37 AC2/AC3: Sourcing and suppliers pick the cities they work in (D-009). */
   setMyCities(actor, list) {
     return this.mutate(async () => {

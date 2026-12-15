@@ -210,3 +210,28 @@ test('FR-43 AC1-AC3: Admin adds a Sourcing person by email, sets their city, swi
   await engine.setStaffActive(ADMIN, id, true);
   assert.equal((await call('GET', '/api/staff/board', token)).status, 200, 'AC2 switched back on');
 });
+
+test('FR-44 AC1-AC3: Admin or own-city Sourcing removes a supplier; refused while they are in a live indent', async (t) => {
+  const { engine, rows, call, login, setNow } = await boot(t);
+  const mumV = await engine.onboardVendor(ADMIN, { name: 'Mum V', email: SUPPLIER, cities: ['Mumbai'] });
+  await engine.setCatalog(ADMIN, mumV.id, ['PLK-VEG-POT-01']);
+  const puneV = await engine.onboardVendor(ADMIN, { name: 'Pune V', email: 'pune@x.test', cities: ['Pune'] });
+  const buyer = await login(MUMBAI_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Mumbai'] });
+  assert.equal((await call('DELETE', `/api/staff/vendors/${puneV.id}`, buyer)).status, 403, 'AC1 other city refused');
+  const indent = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
+  const sup = await login(SUPPLIER);
+  await call('POST', '/api/vendor/quotes', sup, { indent_id: indent.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 40 });
+  setNow('2026-11-30T23:31:00Z');
+  await engine.tick();
+  assert.equal((await call('DELETE', `/api/staff/vendors/${mumV.id}`, buyer)).status, 409, 'AC2 has an order in a live indent');
+  await engine.store.put('indents', { ...engine.store.get('indents', indent.id), status: 'CLOSED' });
+  assert.equal((await call('DELETE', `/api/staff/vendors/${mumV.id}`, buyer)).status, 200, 'AC1 own-city Sourcing removes');
+  assert.ok(!engine.vendor(mumV.id), 'AC1 record deleted');
+  assert.equal((await call('GET', '/api/vendor/board', sup)).status, 401, 'AC1 their session ends');
+  assert.equal(await login(SUPPLIER), undefined, 'AC1 cannot sign in');
+  assert.equal(engine.store.get('indents', indent.id).items[0].awards[0].vendor_name, 'Mum V', 'AC3 history keeps the name');
+  assert.equal((await call('DELETE', `/api/staff/vendors/${puneV.id}`, await login(PUNE_BUYER))).status, 403, 'Sourcing with no city refused');
+  await engine.removeVendor(ADMIN, puneV.id);
+  assert.ok(!engine.vendor(puneV.id), 'AC1 Admin removes any');
+});

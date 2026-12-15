@@ -217,3 +217,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Admin adds a Sourcing person by email (any domain) with a name and one city; that email then signs in as Sourcing. Refused for an Admin or supplier email, or an existing login.
 - AC2: Admin switches a Sourcing login off (sign-in refused, current session and live updates stop, no staff alerts) or back on.
 - AC3: The tab lists every Sourcing person with email, city, last sign-in and status; Admin changes the city there (FR-40 AC2). Sourcing users do not see the tab.
+
+### FR-44 Remove a supplier (Traces: FR-29, FR-40; owner request 2026-12-15)
+- AC1: Admin, or Sourcing of the supplier's city, removes a supplier after a confirmation: the supplier record, their login and alert subscriptions are deleted; they can no longer sign in and leave the Suppliers list. Sourcing of another city is refused (403).
+- AC2: Refused (409) while the supplier has an active quote, an open order or a pending Round 2 offer in a live indent; staff switch them off instead and remove them after the indent closes.
+- AC3: Closed indents, PO/summary exports and the audit log keep the supplier's name; the removal is logged.

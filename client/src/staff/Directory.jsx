@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { UserPlus, Search, Star, Pencil, Plus, Upload } from 'lucide-react';
+import { UserPlus, Search, Star, Pencil, Plus, Upload, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import { Badge, Button, Card, Field, Modal, cx, inputCls, inr, pct, qty, useAction } from '../ui.jsx';
 import { CatalogueEditor } from '../vendor/VendorApp.jsx';
@@ -119,6 +119,7 @@ export function Vendors({ isAdmin }) {
   const cities = (cfg?.settings?.cities || []).map((c) => c.name);
   const [q, setQ] = useState('');
   const [modal, setModal] = useState(null);
+  const [busy, run] = useAction(); // FR-44
   if (!vendors) return <div className="py-10 text-center text-sm text-slate-500">Loading…</div>;
   const shown = vendors.filter((v) => !q || `${v.name} ${v.email} ${v.phone}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -190,6 +191,17 @@ export function Vendors({ isAdmin }) {
                   WhatsApp
                 </a>
               )}
+              <Button
+                size="sm"
+                variant="danger"
+                busy={busy === v.id}
+                onClick={() =>
+                  confirm(`Remove ${v.name} (${v.email})?\n\nThey can no longer sign in and disappear from this list. Past indents and POs keep their name. This cannot be undone; to pause them instead, use Edit and mark them inactive.`) &&
+                  run(v.id, () => api(`/staff/vendors/${v.id}`, { method: 'DELETE' }), `${v.name} removed`).then((r) => r && reload())
+                }
+              >
+                <Trash2 className="size-3.5" /> Remove
+              </Button>
             </div>
           </Card>
         ))}

@@ -178,6 +178,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.get('/staff/vendors', staff, wrap((req) => ({ vendors: vendorDirectory(engine).filter((v) => engine.canManageVendorCity(req.user, v.cities)) }))); // FR-40 AC4
   r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
   r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
+  r.delete('/staff/vendors/:id', staff, wrap((req) => engine.removeVendor(req.user, req.params.id))); // FR-44
   r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
   r.get('/staff/applications', staff, wrap((req) => ({ applications: store.all('applications').filter((a) => engine.canManageVendorCity(req.user, a.cities)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
   r.post('/staff/applications/:id/review', staff, wrap((req) => engine.reviewApplication(req.user, req.params.id, req.body || {})));
