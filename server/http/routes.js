@@ -192,6 +192,11 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
   r.get('/admin/settings', staff, wrap(() => ({ settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
   r.get('/admin/staff', admin, wrap(() => ({ users: engine.staffUsers() }))); // FR-40 AC2
+  r.post('/admin/staff', admin, wrap((req) => {
+    if (cfg.adminEmails.includes(String(req.body?.email || '').trim().toLowerCase())) throw new AppError(409, 'This email is an Admin');
+    return engine.addStaff(req.user, req.body || {}); // FR-43
+  }));
+  r.patch('/admin/staff/:id', admin, wrap((req) => engine.setStaffActive(req.user, req.params.id, req.body?.active)));
   r.put('/admin/staff/:id/city', admin, wrap((req) => engine.setStaffCity(req.user, req.params.id, req.body?.cities)));
   r.put('/admin/settings', admin, wrap(async (req) => ({ settings: publicSettings(await engine.updateSettings(req.user, req.body || {})) })));
   r.post('/admin/demo-reset', admin, wrap(async (req) => {

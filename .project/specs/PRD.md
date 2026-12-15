@@ -213,3 +213,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Each audit entry records its city (indent city, supplier/application city, or "every city" for settings and the product list). Sourcing sees only their city's entries and every-city ones; Admin sees all. Entries written before this change have no city and show to Admin only.
 - AC2: A supplier picks their city once; after that /me/cities is refused (403) and only staff change it (Sourcing within their own city, Admin any).
 
+### FR-43 Admin "Sourcing team" tab (Traces: FR-40; owner request 2026-12-15; D-010)
+- AC1: Admin adds a Sourcing person by email (any domain) with a name and one city; that email then signs in as Sourcing. Refused for an Admin or supplier email, or an existing login.
+- AC2: Admin switches a Sourcing login off (sign-in refused, current session and live updates stop, no staff alerts) or back on.
+- AC3: The tab lists every Sourcing person with email, city, last sign-in and status; Admin changes the city there (FR-40 AC2). Sourcing users do not see the tab.

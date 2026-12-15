@@ -192,7 +192,6 @@ export function SettingsPanel({ isAdmin }) {
           </fieldset>
         </form>
       </Card>
-      {isAdmin && <SourcingTeam cities={data.settings.cities.map((c) => c.name)} />}
       <Card className="space-y-1 p-4 text-sm">
         <div className="font-bold">Access & system</div>
         <div>
@@ -217,42 +216,6 @@ export function SettingsPanel({ isAdmin }) {
   );
 }
 
-
-/** FR-40 AC2: Sourcing work in one city; only Admin changes it after their first pick. */
-function SourcingTeam({ cities }) {
-  const [users, setUsers] = useState(null);
-  const [busy, run] = useAction();
-  useEffect(() => {
-    api('/admin/staff').then((d) => setUsers(d.users));
-  }, []);
-  const setCity = async (u, city) => {
-    const r = await run(u.id, () => api(`/admin/staff/${u.id}/city`, { method: 'PUT', body: { cities: [city] } }), `${u.email} now works in ${city}`);
-    if (r) setUsers(users.map((x) => (x.id === u.id ? { ...x, cities: r.cities } : x)));
-  };
-  return (
-    <Card className="space-y-2 p-4 text-sm">
-      <div className="font-bold">Sourcing team</div>
-      <p className="text-slate-500">Each Sourcing person works in one city. They pick it on first sign-in; only an Admin can change it here.</p>
-      {!users ? (
-        <div className="text-slate-500">Loading…</div>
-      ) : !users.length ? (
-        <div className="text-slate-500">No Sourcing logins yet.</div>
-      ) : (
-        users.map((u) => (
-          <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-            <span className="font-semibold">{u.name || u.email}</span>
-            <select className={cx(inputCls, 'w-40')} disabled={busy === u.id} value={u.cities[0] || ''} onChange={(e) => setCity(u, e.target.value)}>
-              {!u.cities.length && <option value="">Not picked yet</option>}
-              {cities.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-        ))
-      )}
-    </Card>
-  );
-}
 
 // ---------------------------------------------------------------- Cities + per-product timing rules
 const MATCH = { category: 'Category', sku_prefix: 'SKU code starts with', sku: 'Exact SKU code' };
@@ -354,6 +317,84 @@ function CitiesEditor({ cities, onChange, disabled }) {
           <Plus className="size-4" /> Add city
         </Button>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- FR-43: Admin manages the Sourcing team
+export function Team() {
+  const [users, setUsers] = useState(null);
+  const [cities, setCities] = useState([]);
+  const [form, setForm] = useState({ email: '', name: '', city: '' });
+  const [busy, run] = useAction();
+  const load = () => api('/admin/staff').then((d) => setUsers(d.users));
+  useEffect(() => {
+    load();
+    api('/admin/settings').then((d) => setCities(d.settings.cities.map((c) => c.name)));
+  }, []);
+  const add = async (e) => {
+    e.preventDefault();
+    if (await run('add', () => api('/admin/staff', { method: 'POST', body: { email: form.email, name: form.name, cities: [form.city] } }), `${form.email} added`)) {
+      setForm({ email: '', name: '', city: '' });
+      load();
+    }
+  };
+  const setCity = async (u, city) => (await run(u.id, () => api(`/admin/staff/${u.id}/city`, { method: 'PUT', body: { cities: [city] } }), `${u.email} now works in ${city}`)) && load();
+  const setActive = async (u, active) => (await run(u.id, () => api(`/admin/staff/${u.id}`, { method: 'PATCH', body: { active } }), `${u.email} ${active ? 'switched on' : 'switched off'}`)) && load();
+  return (
+    <div className="max-w-3xl space-y-4">
+      <h1 className="text-lg font-extrabold">Sourcing team</h1>
+      <p className="text-sm text-slate-600">Each Sourcing person works in one city. Pluckk Google accounts can sign in as Sourcing on their own; add anyone else here. Only an Admin can change a city or switch a login off.</p>
+      <Card className="p-4">
+        <form className="grid gap-3 sm:grid-cols-[2fr_1.5fr_1fr_auto] sm:items-end" onSubmit={add}>
+          <Field label="Email">
+            <input className={inputCls} type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@pluckk.in" />
+          </Field>
+          <Field label="Name">
+            <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label="City">
+            <select className={inputCls} required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })}>
+              <option value="">Pick…</option>
+              {cities.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <Button busy={busy === 'add'}>
+            <Plus className="size-4" /> Add
+          </Button>
+        </form>
+      </Card>
+      <Card className="divide-y divide-slate-100">
+        {!users ? (
+          <div className="p-4 text-sm text-slate-500">Loading…</div>
+        ) : !users.length ? (
+          <div className="p-4 text-sm text-slate-500">No Sourcing people yet.</div>
+        ) : (
+          users.map((u) => (
+            <div key={u.id} className={cx('flex flex-wrap items-center gap-3 p-4 text-sm', !u.active && 'opacity-60')}>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">
+                  {u.name || u.email} {!u.active && <Badge tone="red">Switched off</Badge>}
+                </div>
+                <div className="truncate text-xs text-slate-500">
+                  {u.email} · {u.last_login_at ? `last sign-in ${ist(u.last_login_at)}` : 'not signed in yet'}
+                </div>
+              </div>
+              <select className={cx(inputCls, 'w-36')} disabled={busy === u.id} value={u.cities[0] || ''} onChange={(e) => setCity(u, e.target.value)} aria-label={`City for ${u.email}`}>
+                {!u.cities.length && <option value="">No city yet</option>}
+                {cities.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+              <Button size="sm" variant={u.active ? 'secondary' : 'primary'} busy={busy === u.id} onClick={() => (u.active ? confirm(`Switch off ${u.email}? They are signed out at once.`) && setActive(u, false) : setActive(u, true))}>
+                {u.active ? 'Switch off' : 'Switch on'}
+              </Button>
+            </div>
+          ))
+        )}
+      </Card>
     </div>
   );
 }

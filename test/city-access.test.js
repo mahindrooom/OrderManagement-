@@ -21,7 +21,7 @@ const SUPPLIER = 'twocity@x.test';
 
 async function boot(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE_BUYER, MUMBAI_BUYER, SUPPLIER], port: 0 };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE_BUYER, MUMBAI_BUYER, SUPPLIER, 'outside.buyer@gmail.com'], port: 0 };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST
   const ctx = await createApp(cfg, { clock: () => now, log: quietLog });
   await new Promise((r) => ctx.server.listen(0, r));
@@ -188,4 +188,25 @@ test('FR-42 AC1/AC2: audit log limited to the Sourcing city; a supplier sets its
   assert.equal((await call('PUT', '/api/me/cities', sup, { cities: ['Mumbai'] })).status, 403, 'AC2 then refused');
   assert.equal((await call('PATCH', `/api/staff/vendors/${v.id}`, buyer, { phone: '+919800000002' })).status, 200, 'AC2 staff of that city still edit');
   assert.deepEqual((await engine.updateVendor(ADMIN, v.id, { cities: ['Mumbai'] })).cities, ['Mumbai'], 'AC2 Admin moves it');
+});
+
+test('FR-43 AC1-AC3: Admin adds a Sourcing person by email, sets their city, switches them off and on', async (t) => {
+  const { engine, call, login } = await boot(t);
+  const before = await login('outside.buyer@gmail.com');
+  assert.equal(before, undefined, 'unknown gmail is not staff (no supplier, no session)');
+  await assert.rejects(engine.addStaff(ADMIN, { email: 'outside.buyer@gmail.com', cities: [] }), /Pick a city/);
+  const { id } = await engine.addStaff(ADMIN, { email: 'Outside.Buyer@gmail.com', name: 'Outside', cities: ['Pune'] });
+  await assert.rejects(engine.addStaff(ADMIN, { email: 'outside.buyer@gmail.com', cities: ['Pune'] }), /already has a login/, 'AC1 no duplicates');
+  const token = await login('outside.buyer@gmail.com');
+  const me = (await call('GET', '/api/auth/me', token)).json.user;
+  assert.deepEqual([me.id, me.role], [id, 'SOURCING'], 'AC1 signs in as Sourcing');
+  assert.equal((await call('GET', '/api/staff/board', token)).json.city, 'Pune', 'AC1 city set by Admin');
+  assert.equal((await call('GET', '/api/admin/staff', token)).status, 403, 'AC3 Sourcing cannot open the team list');
+  const row = engine.staffUsers().find((u) => u.id === id);
+  assert.deepEqual([row.active, row.added_by_admin, row.cities], [true, true, ['Pune']], 'AC3 listed');
+  await engine.setStaffActive(ADMIN, id, false);
+  assert.equal((await call('GET', '/api/staff/board', token)).status, 401, 'AC2 current session stops');
+  assert.equal(await login('outside.buyer@gmail.com'), undefined, 'AC2 sign-in refused');
+  await engine.setStaffActive(ADMIN, id, true);
+  assert.equal((await call('GET', '/api/staff/board', token)).status, 200, 'AC2 switched back on');
 });

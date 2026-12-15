@@ -540,7 +540,36 @@ export class Engine {
 
   /** FR-40 AC2: Admin lists Sourcing users and sets each one's city. */
   staffUsers() {
-    return this.store.all('users').filter((u) => u.role === 'SOURCING').map((u) => ({ id: u.id, email: u.email, name: u.name || '', cities: u.cities || [] }));
+    return this.store
+      .all('users')
+      .filter((u) => u.role === 'SOURCING')
+      .sort((a, b) => a.email.localeCompare(b.email))
+      .map((u) => ({ id: u.id, email: u.email, name: u.name || '', cities: u.cities || [], active: u.active !== false, last_login_at: u.last_login_at || null, added_by_admin: Boolean(u.added_by_admin) }));
+  }
+  /** FR-43 AC1: Admin adds a Sourcing person (any email) with their city, before they first sign in. */
+  addStaff(actor, body) {
+    return this.mutate(async () => {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Enter a valid email');
+      if (this.store.find('vendors', (v) => v.email === email)) throw conflict('This email is a supplier');
+      if (this.store.find('users', (u) => u.email === email)) throw conflict('This person already has a login; change their city or access below');
+      const cities = this._oneCity(body.cities);
+      if (!cities.length) throw bad('Pick a city');
+      const user = { id: newId('u'), email, name: String(body.name || '').trim().slice(0, 100) || email.split('@')[0], role: 'SOURCING', vendor_id: null, cities, active: true, added_by_admin: true, created_at: this.iso() };
+      await this.store.put('users', user);
+      await this.audit(actor, 'STAFF_ADDED', { title: `Sourcing added: ${email} (${cities[0]})`, data: { user_id: user.id }, city: cities[0] });
+      return { id: user.id };
+    });
+  }
+  /** FR-43 AC2: switch a Sourcing login off (signed out at once) or back on. */
+  setStaffActive(actor, userId, active) {
+    return this.mutate(async () => {
+      const u = this.store.get('users', userId);
+      if (!u || u.role !== 'SOURCING') throw notFound('Sourcing user not found');
+      await this.store.put('users', { ...u, active: Boolean(active) });
+      await this.audit(actor, active ? 'STAFF_ENABLED' : 'STAFF_DISABLED', { title: `${u.email} ${active ? 'switched on' : 'switched off'}`, data: { user_id: u.id }, city: u.cities?.[0] });
+      return { id: u.id, active: Boolean(active) };
+    });
   }
   setStaffCity(actor, userId, list) {
     return this.mutate(async () => {

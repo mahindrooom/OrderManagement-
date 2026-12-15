@@ -1,11 +1,11 @@
 import { useState, useRef } from 'react';
-import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell } from 'lucide-react';
+import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell, UserCog } from 'lucide-react';
 import { useLiveBoard } from '../api.js';
 import { Badge, CityBar, ConnectionDot, InstallApp, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
 import LiveIndent from './LiveIndent.jsx';
 import Round2 from './Round2.jsx';
 import { Vendors, SkuMaster } from './Directory.jsx';
-import { IndentHistory, AuditLog, SettingsPanel } from './Records.jsx';
+import { IndentHistory, AuditLog, SettingsPanel, Team } from './Records.jsx';
 
 export default function StaffApp({ user, onLogout }) {
   const toast = useToast();
@@ -33,6 +33,7 @@ export default function StaffApp({ user, onLogout }) {
     { id: 'skus', label: 'SKU master', icon: Boxes },
     { id: 'history', label: 'Indent history', icon: History },
     { id: 'audit', label: 'Audit log', icon: ScrollText },
+    ...(isAdmin ? [{ id: 'team', label: 'Sourcing team', icon: UserCog }] : []), // FR-43
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -51,7 +52,7 @@ export default function StaffApp({ user, onLogout }) {
             <LogOut className="size-5" />
           </button>
         </div>
-        <nav className="grid grid-cols-4 gap-1 px-2 pb-2 sm:grid-cols-7 lg:flex lg:flex-1 lg:flex-col lg:space-y-1 lg:px-3">
+        <nav className="grid grid-cols-4 gap-1 px-2 pb-2 sm:grid-cols-8 lg:flex lg:flex-1 lg:flex-col lg:space-y-1 lg:px-3">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -103,6 +104,7 @@ export default function StaffApp({ user, onLogout }) {
         {tab === 'history' && <IndentHistory />}
         {tab === 'audit' && <AuditLog />}
         {tab === 'settings' && <SettingsPanel isAdmin={isAdmin} />}
+        {isAdmin && tab === 'team' && <Team />}
       </main>
     </div>
   );

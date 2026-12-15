@@ -26,6 +26,16 @@ export class Auth {
     this.fetchJwks = fetchJwks;
   }
 
+  /** FR-43: env/domain rules first; an email an Admin added on the Team tab is Sourcing. */
+  roleOf(email) {
+    const role = resolveRole(email, this.cfg);
+    if (role !== 'VENDOR') return role;
+    return this.store.find('users', (u) => u.email === email && u.added_by_admin) ? 'SOURCING' : role;
+  }
+  _staffBlocked(email) {
+    if (this.store.find('users', (u) => u.email === email)?.active === false) throw new AppError(403, 'Your Pluckk login is switched off. Ask an Admin.');
+  }
+
   async init() {
     if (!this.secret) {
       const meta = this.store.get('meta', 'secrets') || { id: 'secrets' };
@@ -41,7 +51,8 @@ export class Auth {
   async requestOtp(rawEmail) {
     const email = String(rawEmail || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, 'Enter a valid email address');
-    const role = resolveRole(email, this.cfg);
+    const role = this.roleOf(email);
+    if (role !== 'VENDOR') this._staffBlocked(email);
     if (role === 'VENDOR') {
       const v = this.store.find('vendors', (x) => x.email === email);
       if (!v) throw new AppError(403, 'This email is not registered as a Pluckk supplier. Ask the Pluckk sourcing team to onboard you.');
@@ -122,7 +133,7 @@ export class Auth {
       throw new AppError(403, 'Use your Pluckk Google Workspace account to sign in.');
     const existing = this.store.find('users', (u) => u.email === email);
     if (existing?.google_sub && existing.google_sub !== claims.sub) throw new AppError(403, 'This email is linked to a different Google account.');
-    const isUnknownSupplier = resolveRole(email, this.cfg) === 'VENDOR' && !this.store.find('vendors', (v) => v.email === email);
+    const isUnknownSupplier = this.roleOf(email) === 'VENDOR' && !this.store.find('vendors', (v) => v.email === email);
     if (isUnknownSupplier) throw this._applicationState(email, claims.sub);
     return this._startSession(email, 'google', { google_sub: claims.sub });
   }
@@ -159,7 +170,8 @@ export class Auth {
   }
 
   async _startSession(email, via, extra = {}) {
-    const role = resolveRole(email, this.cfg);
+    const role = this.roleOf(email);
+    if (role !== 'VENDOR') this._staffBlocked(email);
     let user = this.store.find('users', (u) => u.email === email);
     const vendor = role === 'VENDOR' ? this.store.find('vendors', (v) => v.email === email) : null;
     if (role === 'VENDOR' && (!vendor || vendor.active === false))
@@ -190,7 +202,8 @@ export class Auth {
       if (purpose) return null; // an apply pass (FR-32) is never a session
       const user = this.store.get('users', sub);
       if (!user) return null;
-      const role = resolveRole(user.email, this.cfg);
+      const role = this.roleOf(user.email);
+      if (role !== 'VENDOR' && user.active === false) return null; // FR-43: switched off by Admin
       if (role === 'VENDOR') {
         const v = this.store.find('vendors', (x) => x.email === user.email);
         if (!v || v.active === false) return null;
