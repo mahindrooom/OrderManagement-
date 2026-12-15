@@ -54,6 +54,7 @@
 - Affects: FR-32, FR-34
 - Amended 2026-12-14: owner confirmed the WMS stores its data in the company MySQL (managed with phpMyAdmin). Plan: read approved vendors and GRNs straight from it with a read-only login (T-015), instead of a WMS API or parsing emails.
 - Amended 2026-12-14 (later): suppliers come from MySQL (T-015); GRNs are not available there, so GRNs come from the WMS GRN emails via the vendorportal@ mailbox (T-017).
+- Amended 2026-12-15 by owner: NO access to the company MySQL (risk to the WMS database). Both new suppliers and GRNs come from the emails the WMS/finance already send to vendors, with vendorportal@pluckk.co.in in CC. A Google Apps Script on that mailbox reads each email and posts the parsed details to the app (secret-protected endpoint); the app creates/links the supplier by email (and closes the PENDING application) or records the GRN against the award. Unreadable emails go to a "needs a look" list for staff. Rejected: read-only MySQL login (owner: too risky).
 
 ## D-009 City-based access; one active indent per city - 2026-12-08 - Accepted
 - Context: owner: Sourcing and suppliers each work only in their own cities; several cities run their nightly indent at once.
