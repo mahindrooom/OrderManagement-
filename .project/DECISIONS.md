@@ -49,7 +49,7 @@
 - Context: Pluckk onboards vendors with a Zoho form (KYC, GST/PAN, bank, files) that finance approves. Owner wants it used once Google sign-in is live, and approved vendors to come from the company WMS by API.
 - Decision: Google sign-in by a known email (in our vendors) -> sign in. Unknown -> application screen: Step 1 opens the Zoho form (VENDOR_FORM_URL, vendor email pre-filled via ?Email=); Step 2 our short form + required tick "I have submitted the vendor onboarding form" -> PENDING, vendor sees "under approval by Pluckk finance". Until the WMS API exists, Sourcing/Admin press Approve after finance approves (confirm prompt).
 - Not built (no spec yet): WMS API that onboards approved vendors. Needed from the WMS team: base URL, auth, endpoint listing approved vendors (or a webhook on approval), fields (vendor id, name, email, phone, GST, location, status). Then: sync approved vendors -> create/link supplier by email and close the PENDING application.
-- Not built: Zoho webhook on form submit (would replace the tick box; needs a Zoho plan with webhooks).
+- Not built: Zoho webhook on form submit (would replace the tick box). 2026-12-17: Zoho pricing lists webhooks on every plan incl. Free; planned as Z1 (store name, contact, email, phone, city, GSTIN only; no bank/KYC), waiting on the form field list.
 - Rejected: copying the Zoho form into our app (bank/KYC data would then live in two places).
 - Affects: FR-32, FR-34
 - Amended 2026-12-14: owner confirmed the WMS stores its data in the company MySQL (managed with phpMyAdmin). Plan: read approved vendors and GRNs straight from it with a read-only login (T-015), instead of a WMS API or parsing emails.
