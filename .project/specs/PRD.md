@@ -187,7 +187,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: A Sourcing user works in one city (FR-40; D-010). The console shows one of their cities at a time (switch when they hold several); asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
 - AC3: A supplier picks the city they supply once; later changes only by Pluckk staff (FR-42). They see, quote and apply only on indents of those cities, one city at a time (switch when they hold several).
 - AC4: Staff alerts about an indent (shortfall, cut-off, Round 2 applicant) reach only staff who manage that indent's city (Admin always).
-- AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then the server treats an empty list as all cities, as before.
+- AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then a supplier with no city is treated as serving all cities; Sourcing with no city sees no city (FR-40 AC3).
 
 ### FR-38 One city per supplier; safe city renames (Traces: FR-37; D-009 amended)
 - AC1: Onboarding, editing, CSV import and supplier applications refuse more than one city for a supplier.
@@ -202,8 +202,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-40 Sourcing: one city, set once, changed by Admin (Traces: FR-37, BR-01; owner request 2026-12-14; D-010)
 - AC1: A Sourcing user with no city picks exactly one on first use; after that /me/cities is refused (403, "ask an Admin").
 - AC2: Admin lists Sourcing users and sets each one's city (one).
-- AC3: Sourcing with no city gets no indent board, no supplier list, no applications.
-- AC4: Sourcing sees and changes only suppliers and applications of their own city (list, onboard, edit, catalogue, CSV import, approve/reject); others are hidden or refused (403). Suppliers with no city are visible to all staff.
+- AC3: Sourcing with no city gets no indent board and cannot add suppliers; of the supplier list and applications they see only entries with no city (AC4).
+- AC4: Sourcing sees and changes only suppliers and applications of their own city (list, onboard, edit, catalogue, CSV import, approve/reject); others are hidden or refused (403). Suppliers with no city are visible to all staff; only Admin can clear a supplier's city.
 
 ### FR-41 Suppliers see only their own quote before cut-off (Traces: BR-02; owner request 2026-12-14; D-010)
 - AC1: While bidding is open the supplier board carries no standing (winning/outbid), no likely award and no live remaining/covered figure; it shows the requirement and the supplier's own quote only.
@@ -230,7 +230,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-46 Installed app: back button and remembered login (Traces: FR-02, FR-35; owner request 2026-12-17; D-011)
 - AC1: In the app, Back returns to the previous screen (tab) instead of closing the app; Back on the first screen behaves as the phone normally does.
 - AC2: A login is remembered on the device: closing and reopening the app (or the browser) keeps the user signed in until they sign out.
-- AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); an Admin switch-off or supplier removal still ends it at once.
+- AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); switching off a Sourcing login or a supplier, removing a supplier, or signing out ends it at once on every device. Admin logins come from ADMIN_EMAILS and have no switch-off (D-011).
 - AC4: Signing out, or signing in as someone else, in one tab applies to every open tab of the app on that device.
 
 ### FR-47 Stop Round 2 for the whole indent (Traces: FR-20; owner request 2026-12-17)
@@ -238,7 +238,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: Suppliers whose application was waiting get an alert that it is no longer needed; the stop is in the audit log.
 
 ### FR-48 Cancel an indent (Traces: FR-37; owner request 2026-12-17)
-- AC1: Before any line is awarded, Admin or own-city Sourcing cancels the indent with a reason; it leaves the live board, is never awarded, and every supplier who quoted is alerted. After the first line is awarded, cancel is refused (409).
+- AC1: Before the first line's cut-off (no line awarded or locked), Admin or own-city Sourcing cancels the indent with a reason; it leaves the live board, is never awarded, and every supplier who quoted is alerted. After the first cut-off, cancel is refused (409).
 - AC2: The cancelled indent stays in Indent history marked Cancelled with the reason, and in the audit log. Replacing a wrong indent with a new file stays available (Live indent -> Replace with new indent, archives the old one).
 - AC3: Another city's indent cannot be cancelled by Sourcing (403).
 

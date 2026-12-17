@@ -241,7 +241,7 @@ function VendorForm({ v, cities = [], onClose, onDone }) {
           <input className={inputCls} type="tel" value={f.phone} onChange={set('phone')} placeholder="+91…" />
         </Field>
         {!v && cities.length === 1 && <p className="text-sm text-slate-600">City: <b>{cities[0]}</b></p>}
-        {cities.length > 1 && (
+        {(cities.length > 1 || (v && !v.cities?.length && cities.length > 0)) && (
           <div>
             <div className="mb-1 text-xs font-semibold text-slate-600">City (a supplier belongs to one city)</div>
             <div className="flex flex-wrap gap-3">

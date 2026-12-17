@@ -70,6 +70,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/auth/demo', wrap((req) => auth.loginDemo(req.body?.email)));
   r.post('/auth/google', ipLimit, wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
+  r.post('/auth/logout', anyone, wrap((req) => auth.logout(req.user))); // QA T-018: Sign out ends the login on the server too
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user), token: auth.issue(req.user) }))); // FR-46 AC3: renewed on each app open
   r.put('/me/cities', anyone, wrap((req) => engine.setMyCities(req.user, req.body?.cities))); // FR-37
 
@@ -194,13 +195,16 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
   r.put('/staff/cities/:name', staff, wrap((req) => engine.updateCity(req.user, req.params.name, req.body || {}))); // FR-45
-  r.get('/admin/settings', staff, wrap((req) => ({ my_cities: engine.userCities(req.user), settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
+  r.get('/admin/settings', staff, wrap((req) => ({ my_cities: engine.userCities(req.user), settings: publicSettings(engine.settings(), req.user.role === 'ADMIN' ? null : engine.userCities(req.user)), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
   r.get('/admin/staff', admin, wrap(() => ({ users: engine.staffUsers() }))); // FR-40 AC2
   r.post('/admin/staff', admin, wrap((req) => {
     if (cfg.adminEmails.includes(String(req.body?.email || '').trim().toLowerCase())) throw new AppError(409, 'This email is an Admin');
     return engine.addStaff(req.user, req.body || {}); // FR-43
   }));
-  r.patch('/admin/staff/:id', admin, wrap((req) => engine.setStaffActive(req.user, req.params.id, req.body?.active)));
+  r.patch('/admin/staff/:id', admin, wrap((req) => {
+    if (typeof req.body?.active !== 'boolean') throw new AppError(400, 'active must be true or false');
+    return engine.setStaffActive(req.user, req.params.id, req.body.active);
+  }));
   r.put('/admin/staff/:id/city', admin, wrap((req) => engine.setStaffCity(req.user, req.params.id, req.body?.cities)));
   r.put('/admin/settings', admin, wrap(async (req) => ({ settings: publicSettings(await engine.updateSettings(req.user, req.body || {})) })));
   r.post('/admin/demo-reset', admin, wrap(async (req) => {

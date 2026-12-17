@@ -168,6 +168,7 @@ export class Engine {
     const mine = user.role === 'VENDOR' ? this.vendor(user.vendor_id)?.cities : user.cities;
     const picked = (mine || []).map((c) => String(c).toLowerCase());
     if (user.role === 'ADMIN' || (!picked.length && user.role === 'VENDOR')) return all;
+    if (user.role === 'SOURCING') return all.filter((c) => c.toLowerCase() === picked[0]); // FR-40: one city, also for older multi-city picks
     return all.filter((c) => picked.includes(c.toLowerCase())); // FR-40 AC3: Sourcing with no city sees none
   }
   /** FR-40 AC4: staff act on a supplier/application of their own city; one with no city is open to all staff. */
@@ -431,6 +432,7 @@ export class Engine {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('A valid email is required (used for login OTP)');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('A supplier with this email already exists');
       const city = this._oneCity(body.cities).length ? this._oneCity(body.cities) : this._ownCity(actor);
+      if (actor.role === 'SOURCING' && !city.length) throw forbidden('You have no city yet. Ask Admin to set your city.'); // FR-40 AC3
       this._checkVendorCity(actor, city);
       if (this.store.find('users', (u) => u.email === email && u.role !== 'VENDOR')) throw conflict('This email belongs to a Pluckk staff login');
       const skus = this.skuMap();
@@ -487,7 +489,7 @@ export class Engine {
       await this.store.put('applications', app);
       const actor = { id: `applicant:${email}`, email, role: 'APPLICANT', name: app.name };
       await this.audit(actor, 'APPLICATION_SUBMITTED', { title: `Supplier application: ${app.name}`, message: `${email} · ${app.phone}`, data: { application_id: app.id }, city: app.cities[0] });
-      this.notifier.staff({ severity: 'warning', title: 'New supplier application', body: `${app.name} (${email}) wants to supply. Review it under Suppliers.`, tag: `app-${app.id}` });
+      this.notifier.staff({ severity: 'warning', title: 'New supplier application', body: `${app.name} (${email}) wants to supply. Review it under Suppliers.`, tag: `app-${app.id}` }, app.cities[0]);
       return { id: app.id, status: app.status };
     });
   }
@@ -543,7 +545,11 @@ export class Engine {
       if (body.name !== undefined) next.name = String(body.name).trim().slice(0, 100) || v.name;
       if (body.phone !== undefined) next.phone = String(body.phone).trim().slice(0, 20);
       if (body.active !== undefined) next.active = Boolean(body.active);
-      if (body.cities !== undefined) this._checkVendorCity(actor, (next.cities = this._oneCity(body.cities)));
+      if (body.cities !== undefined) {
+        next.cities = this._oneCity(body.cities);
+        if (actor.role !== 'ADMIN' && !next.cities.length) throw bad('Pick the supplier’s city. Only Admin can leave it empty.'); // QA T-018: a cleared city made the supplier serve every city
+        this._checkVendorCity(actor, next.cities);
+      }
       await this.store.put('vendors', next);
       const login = body.active === false && this.store.find('users', (u) => u.email === v.email);
       if (login) await this.store.put('users', { ...login, session_v: (login.session_v || 0) + 1 }); // FR-46 AC3: switching off ends remembered logins for good
@@ -561,7 +567,7 @@ export class Engine {
       const busy = this.activeIndents().some((indent) =>
         indent.items.some(
           (item) =>
-            item.quotes.some((q) => q.vendor_id === v.id && q.status === 'ACTIVE') ||
+            item.quotes.some((q) => q.vendor_id === v.id && q.status === 'ACTIVE' && !item.locked_at) ||
             item.awards.some((a) => a.vendor_id === v.id && a.qty - a.released_qty > 0) ||
             item.round2.applications.some((a) => a.vendor_id === v.id && a.status === 'PENDING'),
         ),
@@ -723,6 +729,7 @@ export class Engine {
         if (badCity.length) errors.push(`Line ${line}: unknown city ${badCity.join(', ')} (Settings has ${cities.join(', ')})`);
         else if (cityList.length > 1) errors.push(`Line ${line}: a supplier belongs to one city only (${cityList.join(', ')})`);
         else if (!this.canManageVendorCity(actor, cityList) || (existing && !this.canManageVendorCity(actor, existing.cities))) errors.push(`Line ${line}: ${email} is outside your city`);
+        else if (!existing && !cityList.length && actor.role === 'SOURCING' && !this._ownCity(actor).length) errors.push(`Line ${line}: you have no city yet; ask Admin to set it`);
         return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
       });
       if (errors.length) throw bad(`Nothing imported. Fix these rows: ${errors.join('; ')}`);
@@ -866,7 +873,7 @@ export class Engine {
   async _prelockRelease(actor, indent, item, vendor, before, after, reason) {
     const released = round3(before - after);
     if (released <= 0) return;
-    item.prelock_releases.push({ at: this.iso(), vendor_id: vendor.id, qty: released, reason: reason || null });
+    item.prelock_releases.push({ at: this.iso(), vendor_id: vendor.id, vendor_name: vendor.name, qty: released, reason: reason || null });
     const d = this.deriveItem(indent, item);
     await this.audit(actor, 'RELEASE_PRELOCK', {
       severity: 'critical',
@@ -1090,7 +1097,7 @@ export class Engine {
       award.released_qty = round3(award.released_qty + q);
       award.releases.push({ qty: q, reason: why.slice(0, 200), at });
       const d = this.deriveItem(indent, item);
-      const autoR2 = this.settings().auto_round2_on_gap && !indent.round2_final; // FR-50 AC2
+      const autoR2 = this.settings().auto_round2_on_gap && !indent.round2_final && !item.round2.stopped; // FR-50 AC2; FR-47: a staff stop is not undone automatically
       const r2opened = autoR2 && item.round2.status !== 'ACTIVE';
       if (autoR2) this._openR2(item, actor, at);
       await this.store.put('indents', indent);
@@ -1117,7 +1124,7 @@ export class Engine {
   _openR2(item, actor, at) {
     if (!item.matched || !item.locked_at) return false;
     if (item.round2.status === 'ACTIVE') return false;
-    Object.assign(item.round2, { status: 'ACTIVE', opened_at: at, opened_by: actor.email, closed_at: null });
+    Object.assign(item.round2, { status: 'ACTIVE', opened_at: at, opened_by: actor.email, closed_at: null, stopped: false });
     return true;
   }
   _notifyR2(indent, items, exceptVendor) {
@@ -1153,6 +1160,7 @@ export class Engine {
       const item = this._item(indent, sku_code);
       if (item.round2.status !== 'ACTIVE') throw conflict('Round 2 is not open for this SKU');
       this._closeR2(item, 'CLOSED_BY_SOURCING');
+      item.round2.stopped = true; // FR-47: stays closed until staff open it again
       await this.store.put('indents', indent);
       await this.audit(actor, 'ROUND2_CLOSED', { title: `Round 2 closed: ${item.item_name}`, indent, sku_code });
       return { ok: true };
@@ -1174,6 +1182,7 @@ export class Engine {
       for (const item of items) {
         const waiting = this.pendingQueue(item).map((a) => a.vendor_id);
         this._closeR2(item, 'STOPPED_BY_SOURCING');
+        item.round2.stopped = true;
         this.notifier.vendors(waiting, { title: `Round 2 closed: ${item.item_name}`, body: 'Pluckk no longer needs this. Your application is closed.', tag: `r2stop-${item.sku_code}` });
       }
       await this.store.put('indents', indent);
@@ -1315,7 +1324,7 @@ export class Engine {
       const targets = this.catalogVendorsFor(item, { city: indent.city });
       this.notifier.vendors(
         targets.map((v) => v.id),
-        { title: `URGENT: ${item.item_name} ${d.remaining} ${item.unit}`, body: `${tgt(item).trim()} ${item.locked_at ? 'Apply in Round 2 now.' : 'Quote now.'}`.trim(), tag: `sos-${item.sku_code}` },
+        { title: item.locked_at ? `URGENT: ${item.item_name} ${d.remaining} ${item.unit}` : `URGENT: ${item.item_name}`, body: `${tgt(item).trim()} ${item.locked_at ? 'Apply in Round 2 now.' : 'Quote now.'}`.trim(), tag: `sos-${item.sku_code}` },
       );
       await this.audit(actor, 'SOS_SENT', { severity: 'warning', title: `SOS sent: ${item.item_name} (${d.remaining} ${item.unit})`, message: `To ${targets.length} catalogue-matched supplier(s)`, indent, sku_code });
       return { sent_to: targets.length };

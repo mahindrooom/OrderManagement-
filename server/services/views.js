@@ -24,7 +24,8 @@ export function staffBoard(engine, user, city) {
   const scope = cityScope(engine, user, city);
   const indent = scope.city ? engine.activeIndent(scope.city) : null; // FR-40 AC3
   const s = engine.settings();
-  if (!indent) return { ...scope, indent: null, settings: publicSettings(s), server_time: engine.iso() };
+  const mine = engine.userCities(user);
+  if (!indent) return { ...scope, indent: null, settings: publicSettings(s, mine), server_time: engine.iso() };
   const vendorsById = new Map(engine.vendors().map((v) => [v.id, v]));
   const contacts = new Map(); // FR-33: suppliers who carry at least one line, for direct WhatsApp
   const items = indent.items.map((item) => {
@@ -84,7 +85,7 @@ export function staffBoard(engine, user, city) {
         const split = splitAwards(item.components, item.awards);
         return item.awards.map((a) => ({ ...a, net_qty: round3(a.qty - a.released_qty), above_target: aboveTarget(item, a.rate), split: split.get(a.id) }));
       })(),
-      prelock_releases: item.prelock_releases.map((r) => ({ ...r, vendor_name: vendorsById.get(r.vendor_id)?.name })),
+      prelock_releases: item.prelock_releases.map((r) => ({ ...r, vendor_name: vendorsById.get(r.vendor_id)?.name || r.vendor_name })),
       round2: {
         status: item.round2.status,
         opened_at: item.round2.opened_at,
@@ -100,7 +101,7 @@ export function staffBoard(engine, user, city) {
     vendor_contacts: [...contacts.values()],
     summary: summarise(engine, indent),
     kpis: indentKpis(engine, indent),
-    settings: publicSettings(s),
+    settings: publicSettings(s, mine),
     server_time: engine.iso(),
   };
 }
@@ -124,11 +125,13 @@ function indentMeta(indent) {
   };
 }
 
-export function publicSettings(s) {
+/** FR-45 AC2: `cities` limits the city settings to the ones the user works in. */
+export function publicSettings(s, cities) {
+  const keep = cities && new Set(cities.map((c) => c.toLowerCase()));
   return {
     close_time_ist: s.close_time_ist,
     delivery_hub: s.delivery_hub,
-    cities: s.cities,
+    cities: keep ? s.cities.filter((c) => keep.has(c.name.toLowerCase())) : s.cities,
     arrival_cutoff_ist: s.arrival_cutoff_ist,
     max_over_target_pct: s.max_over_target_pct,
     rating_weights: s.rating_weights,

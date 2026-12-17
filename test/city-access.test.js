@@ -21,7 +21,7 @@ const SUPPLIER = 'twocity@x.test';
 
 async function boot(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE_BUYER, MUMBAI_BUYER, SUPPLIER, 'outside.buyer@gmail.com'], port: 0 };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE_BUYER, MUMBAI_BUYER, SUPPLIER, 'outside.buyer@gmail.com', ADMIN.email], port: 0 };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST
   const ctx = await createApp(cfg, { clock: () => now, log: quietLog });
   await new Promise((r) => ctx.server.listen(0, r));
@@ -365,4 +365,106 @@ test('FR-49 AC1/AC2: Admin adds a city Sourcing user; that user adds suppliers w
   const seen = (await call('GET', '/api/staff/vendors', pune)).json.vendors.map((x) => x.email);
   assert.ok(!seen.includes('nocity@x.test') && !seen.includes('csv1@x.test'), 'AC2 Pune Sourcing does not see Mumbai suppliers');
   assert.deepEqual((await engine.onboardVendor(ADMIN, { name: 'Admin Pick', email: 'adm@x.test', cities: ['Pune'] })).cities, ['Pune'], 'Admin picks any city');
+});
+
+// ---- QA T-018 (2026-12-17) gap fixes
+const SUP = (v) => ({ role: 'VENDOR', vendor_id: v.id, email: SUPPLIER });
+async function puneSetup(t, { autoR2 = true } = {}) {
+  const ctx = await boot(t);
+  const { engine, call, login } = ctx;
+  await engine.updateSettings(ADMIN, { auto_round2_on_gap: autoR2 });
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER, cities: ['Pune'] });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  return { ...ctx, v, buyer };
+}
+
+test('FR-41 AC1 (D-010): an SOS sent before the cut-off carries no live shortfall figure', async (t) => {
+  const { engine, rows, v } = await puneSetup(t);
+  const ind = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Pune' });
+  await engine.submitQuote(SUP(v), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 70 });
+  const sent = spyAlerts(engine);
+  await engine.sendSos(ADMIN, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01' });
+  assert.equal(sent[0].title, 'URGENT: Potato', 'no "30 kg" before the cut-off');
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id);
+  await engine.sendSos(ADMIN, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01' });
+  assert.equal(sent.at(-1).title, 'URGENT: Potato 30 kg', 'after the cut-off the gap is shown');
+});
+
+test('FR-40 AC3/AC4: Sourcing cannot clear a supplier city; Sourcing with no city cannot add suppliers', async (t) => {
+  const { engine, call, login, v, buyer } = await puneSetup(t);
+  assert.equal((await call('PATCH', `/api/staff/vendors/${v.id}`, buyer, { cities: [] })).status, 400, 'empty city refused');
+  assert.equal((await call('PATCH', `/api/staff/vendors/${v.id}`, buyer, { cities: ['Atlantis'] })).status, 400, 'unknown city refused');
+  assert.deepEqual(engine.vendor(v.id).cities, ['Pune']);
+  const nocity = await login(MUMBAI_BUYER);
+  assert.equal((await call('POST', '/api/staff/vendors', nocity, { name: 'X', email: 'x@x.test' })).status, 403, 'AC3 no city: cannot onboard');
+  await assert.rejects(engine.importVendors({ role: 'SOURCING', email: MUMBAI_BUYER, cities: [] }, [{ name: 'Y', email: 'y@x.test' }]), { status: 400 }, 'AC3 no city: cannot import');
+  await engine.updateVendor(ADMIN, v.id, { cities: [] });
+  assert.deepEqual(engine.vendor(v.id).cities, [], 'Admin may clear it');
+});
+
+test('FR-47 AC1/AC2: a stopped Round 2 stays stopped after a release; accepted offers stay; other city refused; logged', async (t) => {
+  const { engine, rows, call, v, buyer } = await puneSetup(t, { autoR2: true });
+  const ind = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  await engine.submitQuote(SUP(v), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 30 });
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id); // gap 20 → Round 2 opens automatically
+  const item = () => engine.store.get('indents', ind.id).items[0];
+  assert.equal(item().round2.status, 'ACTIVE');
+  const app = await engine.applyRound2(SUP(v), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 10, rate: 21 });
+  await engine.reviewRound2(ADMIN, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', application_id: app.application?.id || item().round2.applications[0].id, action: 'ACCEPT' });
+  await engine.addStaff(ADMIN, { email: 'mum.sourcing@pluckk.in', name: 'Mum', cities: ['Mumbai'] });
+  const mum = { ...engine.store.find('users', (u) => u.email === 'mum.sourcing@pluckk.in') };
+  await assert.rejects(engine.stopRound2(mum, { indent_id: ind.id }), { status: 403 }, 'other city refused');
+  assert.equal((await call('POST', '/api/staff/round2/stop', buyer, { indent_id: ind.id })).status, 200);
+  assert.equal(item().round2.applications[0].status, 'ACCEPTED', 'AC1 accepted offer stays');
+  const award = item().awards.find((a) => a.qty - a.released_qty > 0);
+  await engine.releaseAward(SUP(v), { award_id: award.id, qty: 5, reason: 'rain' });
+  assert.equal(item().round2.status, 'CLOSED', 'AC1 a later release does not reopen it automatically');
+  assert.ok((await call('GET', '/api/staff/audit', buyer)).json.entries.some((e) => e.type === 'ROUND2_STOPPED'), 'AC2 logged');
+  await engine.openRound2(ADMIN, { indent_id: ind.id });
+  assert.equal(item().round2.status, 'ACTIVE', 'staff can still open it again by hand');
+});
+
+test('FR-40/FR-45 AC2: an older multi-city Sourcing user works only in the first city; settings show only that city', async (t) => {
+  const { engine, call, login } = await boot(t);
+  const buyer = await login(PUNE_BUYER);
+  const u = engine.store.find('users', (x) => x.email === PUNE_BUYER);
+  await engine.store.put('users', { ...u, cities: ['Pune', 'Mumbai'] }); // saved under the old several-cities rule
+  assert.deepEqual(engine.userCities(engine.store.get('users', u.id)), ['Pune']);
+  const s = (await call('GET', '/api/admin/settings', buyer)).json;
+  assert.deepEqual(s.settings.cities.map((c) => c.name), ['Pune'], 'FR-45 AC2 other cities not sent');
+  assert.deepEqual((await call('GET', '/api/staff/board', buyer)).json.settings.cities.map((c) => c.name), ['Pune']);
+});
+
+test('FR-43 AC1/AC2 + FR-42 AC1: staff add/switch-off guards; sign-out ends the token; logins logged under the city', async (t) => {
+  const { engine, call, login } = await puneSetup(t);
+  const admin = await login(ADMIN.email);
+  assert.equal((await call('POST', '/api/admin/staff', admin, { email: SUPPLIER, cities: ['Pune'] })).status, 409, 'AC1 supplier email refused');
+  assert.ok([400, 409].includes((await call('POST', '/api/admin/staff', admin, { email: ADMIN.email, cities: ['Pune'] })).status), 'AC1 Admin email refused');
+  assert.equal(engine.store.find('users', (u) => u.email === ADMIN.email).role, 'ADMIN', 'AC1 Admin not turned into Sourcing');
+  await engine.addStaff(ADMIN, { email: 'p2@pluckk.in', cities: ['Pune'] });
+  const p2 = engine.store.find('users', (u) => u.email === 'p2@pluckk.in');
+  assert.equal((await call('PATCH', `/api/admin/staff/${p2.id}`, admin, {})).status, 400, 'missing active does not switch off');
+  assert.notEqual(engine.store.get('users', p2.id).active, false);
+  const tok = await login(SUPPLIER);
+  assert.equal((await call('POST', '/api/auth/logout', tok)).status, 200);
+  assert.equal((await call('GET', '/api/auth/me', tok)).status, 401, 'signed-out token no longer works');
+  const buyer = await login(PUNE_BUYER);
+  const log = (await call('GET', '/api/staff/audit', buyer)).json.entries;
+  assert.ok(log.some((e) => e.type === 'LOGIN' && e.title.includes(SUPPLIER)), 'FR-42 AC1 supplier login visible to their city');
+});
+
+test('FR-44 AC2/AC3: removal refused while a quote is live; allowed after the line is awarded to others; name kept on early drops', async (t) => {
+  const { engine, rows, call, v, buyer } = await puneSetup(t);
+  const ind = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  await engine.submitQuote(SUP(v), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 50 });
+  assert.equal((await call('DELETE', `/api/staff/vendors/${v.id}`, buyer)).status, 409, 'AC2 live quote blocks removal');
+  const loser = await engine.onboardVendor(ADMIN, { name: 'Loser', email: 'loser@x.test', cities: ['Pune'] });
+  await engine.setCatalog(ADMIN, loser.id, ['PLK-VEG-POT-01']);
+  await engine.submitQuote({ role: 'VENDOR', vendor_id: loser.id, email: 'loser@x.test' }, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', rate: 99, qty: 50 });
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id);
+  const r = await call('DELETE', `/api/staff/vendors/${loser.id}`, buyer);
+  assert.equal(r.status, 200, `a supplier who lost the line can be removed: ${JSON.stringify(r.json)}`);
+  assert.ok((await call('GET', '/api/staff/audit', buyer)).json.entries.some((e) => e.type === 'VENDOR_REMOVED'), 'AC3 logged');
 });

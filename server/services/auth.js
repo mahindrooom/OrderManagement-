@@ -189,8 +189,15 @@ export class Auth {
       last_login_at: now,
     };
     await this.store.put('users', user);
-    await this.engine.audit(user, 'LOGIN', { title: `${role.toLowerCase()} login (${via}): ${email}` });
+    await this.engine.audit(user, 'LOGIN', { title: `${role.toLowerCase()} login (${via}): ${email}`, city: role === 'ADMIN' ? null : (vendor?.cities?.[0] ?? user.cities?.[0] ?? null) }); // FR-42 AC1
     return { token: this.issue(user), user: publicUser(user) };
+  }
+
+  /** Sign out: every token issued before now stops working (all devices of this user). */
+  async logout(user) {
+    const u = this.store.get('users', user.id);
+    if (u) await this.store.put('users', { ...u, session_v: (u.session_v || 0) + 1 });
+    return { ok: true };
   }
 
   /** A session token; /auth/me re-issues it so a login stays while the app is used (FR-46 AC3). */

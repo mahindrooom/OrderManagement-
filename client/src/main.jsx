@@ -52,6 +52,7 @@ function Root() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const logout = () => {
+    api('/auth/logout', { method: 'POST' }).catch(() => {}); // ends the login on the server too
     session.clear();
     setS(null);
   };
