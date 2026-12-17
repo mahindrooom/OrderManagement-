@@ -150,6 +150,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     return { ok: true };
   }));
   r.post('/staff/round2/open', staff, wrap((req) => engine.openRound2(req.user, req.body || {})));
+  r.post('/staff/round2/stop', staff, wrap((req) => engine.stopRound2(req.user, req.body || {}))); // FR-47
+  r.post('/staff/indents/:id/cancel', staff, wrap((req) => engine.cancelIndent(req.user, { indent_id: req.params.id, reason: req.body?.reason }))); // FR-48
   r.post('/staff/round2/close', staff, wrap((req) => engine.closeRound2(req.user, req.body || {})));
   r.post('/staff/round2/review', staff, wrap((req) => engine.reviewRound2(req.user, req.body || {})));
   r.post('/staff/sos', staff, wrap((req) => engine.sendSos(req.user, req.body || {})));

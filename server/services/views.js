@@ -113,6 +113,8 @@ function indentMeta(indent) {
     city: indent.city,
     business_date: indent.business_date,
     status: indent.status,
+    cancel_reason: indent.cancel_reason,
+    closed_by: indent.closed_by,
     created_at: indent.created_at,
     created_by: indent.created_by,
     delivery: indent.delivery,

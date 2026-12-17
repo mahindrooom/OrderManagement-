@@ -39,7 +39,10 @@ export function IndentHistory() {
                   <div className="text-xs text-slate-500">{ist(i.created_at)}</div>
                 </td>
                 <td>
-                  <Badge tone={i.status === 'CLOSED' ? 'slate' : 'green'}>{i.status === 'CLOSED' ? 'Archived' : i.window.status === 'OPEN' ? 'Bidding' : 'Awarded'}</Badge>
+                  <Badge tone={i.status === 'CANCELLED' ? 'red' : i.status === 'CLOSED' ? 'slate' : 'green'}>
+                    {i.status === 'CANCELLED' ? 'Cancelled' : i.status === 'CLOSED' ? 'Archived' : i.window.status === 'OPEN' ? 'Bidding' : 'Awarded'}
+                  </Badge>
+                  {i.cancel_reason && <div className="mt-0.5 max-w-[12rem] text-xs text-slate-500" title={`${i.cancel_reason} (${i.closed_by})`}>{i.cancel_reason}</div>}
                 </td>
                 <td className="tnum text-right">{i.summary.skus}</td>
                 <td className="tnum text-right">{qty(i.summary.required_qty)}</td>

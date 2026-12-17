@@ -11,6 +11,7 @@ export default function Round2({ board }) {
   const stillBidding = board.items.filter((i) => !i.locked_at).length;
   const gaps = short.filter((i) => i.remaining_qty > 0);
   const notOpen = gaps.filter((i) => i.round2.status !== 'ACTIVE');
+  const r2open = board.items.filter((i) => i.round2.status === 'ACTIVE');
 
   // FR-33: one WhatsApp message per supplier, listing only the gaps that supplier carries.
   const waPhone = (p) => {
@@ -40,10 +41,22 @@ export default function Round2({ board }) {
             {stillBidding > 0 ? ` ${stillBidding} line(s) are still in bidding and not shown here.` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {notOpen.length > 0 && (
             <Button variant="warning" busy={busy === 'all'} onClick={() => run('all', () => api('/staff/round2/open', { method: 'POST', body: { indent_id: board.indent.id } }), (r) => `Round 2 opened for ${r.opened.length} SKU(s)`)}>
               <Zap className="size-4" /> Open Round 2 for all gaps ({notOpen.length})
+            </Button>
+          )}
+          {r2open.length > 0 && (
+            <Button
+              variant="danger"
+              busy={busy === 'stop'}
+              onClick={() =>
+                confirm(`Stop Round 2 for all ${r2open.length} open item(s)? Waiting applications are dropped and those suppliers are told. Offers you already accepted stay.`) &&
+                run('stop', () => api('/staff/round2/stop', { method: 'POST', body: { indent_id: board.indent.id } }), (r) => `Round 2 stopped for ${r.stopped.length} SKU(s)`)
+              }
+            >
+              <X className="size-4" /> Stop Round 2 ({r2open.length})
             </Button>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Upload, Lock, Unlock, Download, ChevronDown, ChevronRight, AlertTriangle, FileSpreadsheet, Megaphone } from 'lucide-react';
+import { Upload, Lock, Unlock, Download, XCircle, ChevronDown, ChevronRight, AlertTriangle, FileSpreadsheet, Megaphone } from 'lucide-react';
 import { api, download } from '../api.js';
 import UploadModal from './UploadModal.jsx';
 import { Badge, Button, Card, Empty, Field, Modal, StatusBadge, cx, inputCls, inr, ist, istTime, pct, qty, useAction, useCountdown } from '../ui.jsx';
@@ -54,6 +54,7 @@ function Header({ board, isAdmin, onUpload, goR2 }) {
   const openLines = board.items.filter((i) => !i.locked_at).length;
   const [busy, run] = useAction();
   const [reopen, setReopen] = useState(false);
+  const [cancel, setCancel] = useState(false);
   return (
     <Card className="p-4">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -117,12 +118,52 @@ function Header({ board, isAdmin, onUpload, goR2 }) {
         <Button variant="secondary" busy={busy === 'sum'} onClick={() => run('sum', () => download(`/staff/indents/${indent.id}/summary.csv`, `SKU-summary-${indent.number}.csv`))}>
           <Download className="size-4" /> SKU summary
         </Button>
-        <Button variant="secondary" onClick={onUpload}>
-          <Upload className="size-4" /> New indent
+        <Button variant="secondary" onClick={onUpload} title="Upload a new file for this city; this indent is archived">
+          <Upload className="size-4" /> Replace with new indent
         </Button>
+        {w.status === 'OPEN' && (
+          <Button variant="danger" onClick={() => setCancel(true)}>
+            <XCircle className="size-4" /> Cancel indent
+          </Button>
+        )}
       </div>
       {reopen && <ReopenModal onClose={() => setReopen(false)} closeTime={board.settings.close_time_ist} indentId={indent.id} />}
+      {cancel && <CancelModal onClose={() => setCancel(false)} indent={indent} />}
     </Card>
+  );
+}
+
+/** FR-48: cancel the whole indent before any line is awarded. */
+function CancelModal({ onClose, indent }) {
+  const [busy, run] = useAction();
+  const [reason, setReason] = useState('');
+  return (
+    <Modal title={`Cancel ${indent.number}`} onClose={onClose}>
+      <form
+        className="space-y-4 text-sm"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await run('x', () => api(`/staff/indents/${indent.id}/cancel`, { method: 'POST', body: { reason } }), (x) => `Indent cancelled · ${x.suppliers_alerted} supplier(s) alerted`);
+          if (r) onClose();
+        }}
+      >
+        <p className="rounded-lg bg-red-50 p-3 text-red-900">
+          Bidding stops for {indent.city}, every quote on this indent is void and suppliers who quoted get an alert. Nothing is ordered. The indent stays in Indent history marked Cancelled. To fix a wrong file
+          instead, use “Replace with new indent”.
+        </p>
+        <Field label="Reason (saved in the audit log)">
+          <input className={inputCls} required minLength={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. wrong file uploaded" />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Keep indent
+          </Button>
+          <Button type="submit" variant="danger" busy={busy === 'x'}>
+            Cancel indent
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

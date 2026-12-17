@@ -232,3 +232,12 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: A login is remembered on the device: closing and reopening the app (or the browser) keeps the user signed in until they sign out.
 - AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); an Admin switch-off or supplier removal still ends it at once.
 - AC4: Signing out, or signing in as someone else, in one tab applies to every open tab of the app on that device.
+
+### FR-47 Stop Round 2 for the whole indent (Traces: FR-20; owner request 2026-12-17)
+- AC1: Admin or own-city Sourcing ends Round 2 for every open item at once (Gaps & Round 2 -> Stop Round 2); waiting applications are dropped and no new ones are taken; offers already accepted stay as orders.
+- AC2: Suppliers whose application was waiting get an alert that it is no longer needed; the stop is in the audit log.
+
+### FR-48 Cancel an indent (Traces: FR-37; owner request 2026-12-17)
+- AC1: Before any line is awarded, Admin or own-city Sourcing cancels the indent with a reason; it leaves the live board, is never awarded, and every supplier who quoted is alerted. After the first line is awarded, cancel is refused (409).
+- AC2: The cancelled indent stays in Indent history marked Cancelled with the reason, and in the audit log. Replacing a wrong indent with a new file stays available (Live indent -> Replace with new indent, archives the old one).
+- AC3: Another city's indent cannot be cancelled by Sourcing (403).

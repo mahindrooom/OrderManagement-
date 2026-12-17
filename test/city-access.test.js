@@ -254,3 +254,61 @@ test('FR-45 AC1/AC2: Sourcing edits only their own city settings; global setting
   const log = (await call('GET', '/api/staff/audit', buyer)).json.entries.map((e) => e.title);
   assert.ok(log.includes('Pune settings updated'), 'AC1 logged for that city');
 });
+
+const spyAlerts = (engine) => {
+  const sent = [];
+  const orig = engine.notifier.vendors.bind(engine.notifier);
+  engine.notifier.vendors = (ids, msg) => (sent.push({ ids: [...ids], title: msg.title }), orig(ids, msg));
+  return sent;
+};
+
+test('FR-48 AC1/AC2/AC3: cancel an indent before the cut-off; quoters alerted; kept in history; own city only; refused after award', async (t) => {
+  const { engine, rows, call, login, setNow } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  const pune = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  await engine.submitQuote({ role: 'VENDOR', vendor_id: v.id, email: SUPPLIER }, { indent_id: pune.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 50 });
+  const mumbai = await login(MUMBAI_BUYER);
+  await call('PUT', '/api/me/cities', mumbai, { cities: ['Mumbai'] });
+  assert.equal((await call('POST', `/api/staff/indents/${pune.id}/cancel`, mumbai, { reason: 'wrong file' })).status, 403, 'AC3 other city refused');
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  assert.equal((await call('POST', `/api/staff/indents/${pune.id}/cancel`, buyer, {})).status, 400, 'AC1 reason required');
+  const sent = spyAlerts(engine);
+  const r = await call('POST', `/api/staff/indents/${pune.id}/cancel`, buyer, { reason: 'wrong file' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.suppliers_alerted, 1);
+  assert.deepEqual(sent[0], { ids: [v.id], title: `Indent ${pune.number} cancelled` }, 'AC1 supplier who quoted alerted');
+  assert.equal(engine.activeIndent('Pune'), null, 'AC1 off the live board');
+  const hist = (await call('GET', '/api/staff/indents', buyer)).json.indents.find((i) => i.id === pune.id);
+  assert.deepEqual([hist.status, hist.cancel_reason], ['CANCELLED', 'wrong file'], 'AC2 kept in history with reason');
+  assert.ok((await call('GET', '/api/staff/audit', buyer)).json.entries.some((e) => e.type === 'INDENT_CANCELLED'), 'AC2 logged');
+  setNow('2026-12-01T00:05:00Z');
+  await engine.tick();
+  assert.ok(!engine.store.get('indents', pune.id).items[0].locked_at, 'cancelled indent never awarded');
+  const again = await engine.createIndent(ADMIN, { rows: rows(40), city: 'Pune' });
+  await engine.lockWindow(ADMIN, 'MANUAL', again.id);
+  assert.equal((await call('POST', `/api/staff/indents/${again.id}/cancel`, buyer, { reason: 'late' })).status, 409, 'AC1 refused once a line is awarded');
+});
+
+test('FR-47 AC1/AC2: Stop Round 2 ends it for every open item; waiting suppliers told; accepted offers stay', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  await engine.updateSettings(ADMIN, { auto_round2_on_gap: false });
+  const ind = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id);
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  assert.equal((await call('POST', '/api/staff/round2/stop', buyer, { indent_id: ind.id })).status, 409, 'nothing open');
+  await engine.openRound2(ADMIN, { indent_id: ind.id });
+  await engine.applyRound2({ role: 'VENDOR', vendor_id: v.id, email: SUPPLIER }, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 10, rate: 20 });
+  const sent = spyAlerts(engine);
+  const r = await call('POST', '/api/staff/round2/stop', buyer, { indent_id: ind.id });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const item = engine.store.get('indents', ind.id).items[0];
+  assert.equal(item.round2.status, 'CLOSED', 'AC1 closed');
+  assert.equal(item.round2.applications[0].status, 'NOT_NEEDED', 'AC1 waiting application dropped');
+  assert.deepEqual(sent[0].ids, [v.id], 'AC2 waiting supplier told');
+  assert.equal((await call('POST', '/api/vendor/round2/apply', await login(SUPPLIER), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 5, rate: 20 })).status, 409, 'AC1 no new applications');
+});

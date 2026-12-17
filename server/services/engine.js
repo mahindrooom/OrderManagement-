@@ -154,7 +154,7 @@ export class Engine {
 
   /** FR-37: one working indent per city (newest first). */
   activeIndents() {
-    const open = this.store.all('indents').filter((i) => i.status !== 'CLOSED');
+    const open = this.store.all('indents').filter((i) => i.status !== 'CLOSED' && i.status !== 'CANCELLED');
     return open.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
   /** The working indent of a city; without a city, the newest of any city. */
@@ -1015,7 +1015,7 @@ export class Engine {
       // One city's failure must not stop the other cities' cut-offs (FR-37 AC1).
       await this.mutate(async () => {
         const cur = this.store.get('indents', indent.id);
-        const items = cur?.status === 'CLOSED' ? [] : due(cur);
+        const items = cur?.status === 'CLOSED' || cur?.status === 'CANCELLED' ? [] : due(cur);
         if (items.length) await this._lock(cur, items, SYSTEM, 'AUTO');
       }).catch((e) => this.log.error(`[scheduler] ${indent.city} cut-off failed`, e));
     }
@@ -1152,6 +1152,40 @@ export class Engine {
       return { ok: true };
     });
   }
+  /** FR-47: end Round 2 for every open item of the indent; accepted offers stay, waiting suppliers are told. */
+  stopRound2(actor, { indent_id }) {
+    return this.mutate(async () => {
+      const indent = this._requireIndent(actor, indent_id);
+      const items = indent.items.filter((i) => i.round2.status === 'ACTIVE');
+      if (!items.length) throw conflict('Round 2 is not open for any item');
+      for (const item of items) {
+        const waiting = this.pendingQueue(item).map((a) => a.vendor_id);
+        this._closeR2(item, 'STOPPED_BY_SOURCING');
+        this.notifier.vendors(waiting, { title: `Round 2 closed: ${item.item_name}`, body: 'Pluckk no longer needs this. Your application is closed.', tag: `r2stop-${item.sku_code}` });
+      }
+      await this.store.put('indents', indent);
+      await this.audit(actor, 'ROUND2_STOPPED', { severity: 'warning', title: `Round 2 stopped for ${items.length} SKU(s)`, message: items.map((i) => i.item_name).join(', '), indent });
+      return { stopped: items.map((i) => i.sku_code) };
+    });
+  }
+
+  /** FR-48: cancel a wrong indent before any line is awarded; it stays in history as Cancelled and suppliers who quoted are told. */
+  cancelIndent(actor, { indent_id, reason }) {
+    return this.mutate(async () => {
+      const indent = this._requireIndent(actor, indent_id);
+      const why = String(reason || '').trim().slice(0, 300);
+      if (why.length < 3) throw bad('Give a reason for cancelling');
+      if (indent.items.some((i) => i.locked_at))
+        throw conflict('Some lines are already awarded and suppliers are buying. Cancel only works before the first cut-off: upload a new indent to replace it, or call the suppliers.');
+      const quoted = [...new Set(indent.items.flatMap((i) => i.quotes.filter((q) => q.status === 'ACTIVE').map((q) => q.vendor_id)))];
+      Object.assign(indent, { status: 'CANCELLED', closed_at: this.iso(), closed_by: actor.email, cancel_reason: why });
+      await this.store.put('indents', indent);
+      await this.audit(actor, 'INDENT_CANCELLED', { severity: 'warning', title: `Indent ${indent.number} cancelled`, message: why, indent, data: { suppliers_quoted: quoted.length } });
+      this.notifier.vendors(quoted, { title: `Indent ${indent.number} cancelled`, body: `Pluckk cancelled tonight's ${indent.city} indent. Your quotes are void and nothing will be ordered from it.`, tag: `cancel-${indent.id}` });
+      return { cancelled: indent.id, suppliers_alerted: quoted.length };
+    });
+  }
+
   _closeR2(item, reason) {
     item.round2.status = 'CLOSED';
     item.round2.closed_at = this.iso();
