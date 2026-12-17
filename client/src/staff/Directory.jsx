@@ -116,7 +116,7 @@ function Applications({ onApproved }) {
 export function Vendors({ isAdmin }) {
   const [vendors, reload] = useLoad('/staff/vendors', 'vendors');
   const [cfg] = useLoad('/admin/settings');
-  const cities = (cfg?.settings?.cities || []).map((c) => c.name);
+  const cities = isAdmin ? (cfg?.settings?.cities || []).map((c) => c.name) : cfg?.my_cities || []; // Sourcing adds suppliers to their own city
   const [q, setQ] = useState('');
   const [modal, setModal] = useState(null);
   const [busy, run] = useAction(); // FR-44
@@ -216,7 +216,7 @@ export function Vendors({ isAdmin }) {
 
 function VendorForm({ v, cities = [], onClose, onDone }) {
   const [busy, run] = useAction();
-  const [f, setF] = useState({ name: v?.name || '', email: v?.email || '', phone: v?.phone || '', active: v?.active !== false, cities: v?.cities || [] });
+  const [f, setF] = useState({ name: v?.name || '', email: v?.email || '', phone: v?.phone || '', active: v?.active !== false, cities: v?.cities || (cities.length === 1 ? cities : []) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   return (
     <Modal title={v ? `Edit ${v.name}` : 'Onboard supplier'} onClose={onClose}>
@@ -240,6 +240,7 @@ function VendorForm({ v, cities = [], onClose, onDone }) {
         <Field label="Phone (WhatsApp)">
           <input className={inputCls} type="tel" value={f.phone} onChange={set('phone')} placeholder="+91…" />
         </Field>
+        {!v && cities.length === 1 && <p className="text-sm text-slate-600">City: <b>{cities[0]}</b></p>}
         {cities.length > 1 && (
           <div>
             <div className="mb-1 text-xs font-semibold text-slate-600">City (a supplier belongs to one city)</div>

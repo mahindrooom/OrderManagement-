@@ -430,7 +430,8 @@ export class Engine {
       if (!name) throw bad('Supplier name is required');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('A valid email is required (used for login OTP)');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('A supplier with this email already exists');
-      this._checkVendorCity(actor, this._oneCity(body.cities));
+      const city = this._oneCity(body.cities).length ? this._oneCity(body.cities) : this._ownCity(actor);
+      this._checkVendorCity(actor, city);
       if (this.store.find('users', (u) => u.email === email && u.role !== 'VENDOR')) throw conflict('This email belongs to a Pluckk staff login');
       const skus = this.skuMap();
       const supplied = [...new Set((body.supplied_skus || []).map((s) => String(s).toUpperCase()))].filter((s) => skus.has(s));
@@ -439,7 +440,7 @@ export class Engine {
         name: name.slice(0, 100),
         email,
         phone: String(body.phone || '').trim().slice(0, 20),
-        cities: this._oneCity(body.cities),
+        cities: city,
         supplied_skus: supplied,
         ratings: { quality: 3, price: 3, fill_rate: 3, delivery_time: 3 },
         active: true,
@@ -523,6 +524,10 @@ export class Engine {
     return [...new Set(list.map((c) => known.find((k) => k.toLowerCase() === String(c).toLowerCase())).filter(Boolean))];
   }
   /** FR-38: a supplier belongs to one city. */
+  /** Rollout step 2: a supplier Sourcing adds without a city belongs to that Sourcing user's city, not to every city. */
+  _ownCity(actor) {
+    return actor.role === 'SOURCING' ? this.userCities(actor).slice(0, 1) : [];
+  }
   _oneCity(list) {
     const cities = this._cleanVendorCities(list);
     if (cities.length > 1) throw bad('A supplier belongs to one city only. Pick one.');
@@ -728,7 +733,7 @@ export class Engine {
           ...v,
           name: (p.name || v.name).slice(0, 100),
           phone: p.phone ? p.phone.slice(0, 20) : v.phone || '',
-          cities: p.hasCities ? this._cleanVendorCities(p.cityList) : v.cities || [],
+          cities: p.hasCities ? this._cleanVendorCities(p.cityList) : p.existing ? v.cities || [] : this._ownCity(actor),
           supplied_skus: p.hasCodes ? [...new Set(p.codes)] : v.supplied_skus,
         };
       });

@@ -241,3 +241,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Before any line is awarded, Admin or own-city Sourcing cancels the indent with a reason; it leaves the live board, is never awarded, and every supplier who quoted is alerted. After the first line is awarded, cancel is refused (409).
 - AC2: The cancelled indent stays in Indent history marked Cancelled with the reason, and in the audit log. Replacing a wrong indent with a new file stays available (Live indent -> Replace with new indent, archives the old one).
 - AC3: Another city's indent cannot be cancelled by Sourcing (403).
+
+### FR-49 City rollout: Admin adds each city's Sourcing, Sourcing adds that city's suppliers (Traces: FR-40, FR-43; owner request 2026-12-17)
+- AC1: A supplier that Sourcing adds (Onboard form or CSV import) without a city belongs to that Sourcing user's city; the Onboard form shows that city fixed. Admin still picks any city.
+- AC2: Sourcing cannot add a supplier to another city (403), and suppliers added in one city are not listed for another city's Sourcing.

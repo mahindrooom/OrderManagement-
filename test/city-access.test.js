@@ -312,3 +312,19 @@ test('FR-47 AC1/AC2: Stop Round 2 ends it for every open item; waiting suppliers
   assert.deepEqual(sent[0].ids, [v.id], 'AC2 waiting supplier told');
   assert.equal((await call('POST', '/api/vendor/round2/apply', await login(SUPPLIER), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 5, rate: 20 })).status, 409, 'AC1 no new applications');
 });
+
+test('FR-49 AC1/AC2: Admin adds a city Sourcing user; that user adds suppliers who land in their own city only', async (t) => {
+  const { engine, call, login } = await boot(t);
+  await engine.addStaff(ADMIN, { email: 'mum.sourcing@pluckk.in', name: 'Mum', cities: ['Mumbai'] });
+  const mum = { ...engine.store.find('users', (u) => u.email === 'mum.sourcing@pluckk.in') };
+  const v = await engine.onboardVendor(mum, { name: 'No City Pick', email: 'nocity@x.test' });
+  assert.deepEqual(v.cities, ['Mumbai'], "AC1 supplier gets the Sourcing user's city");
+  await assert.rejects(engine.onboardVendor(mum, { name: 'Other', email: 'other@x.test', cities: ['Pune'] }), { status: 403 }, 'AC2 other city refused');
+  await engine.importVendors(mum, [{ name: 'Csv One', email: 'csv1@x.test' }]);
+  assert.deepEqual(engine.store.find('vendors', (x) => x.email === 'csv1@x.test').cities, ['Mumbai'], 'AC1 CSV import lands in own city');
+  const pune = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', pune, { cities: ['Pune'] });
+  const seen = (await call('GET', '/api/staff/vendors', pune)).json.vendors.map((x) => x.email);
+  assert.ok(!seen.includes('nocity@x.test') && !seen.includes('csv1@x.test'), 'AC2 Pune Sourcing does not see Mumbai suppliers');
+  assert.deepEqual((await engine.onboardVendor(ADMIN, { name: 'Admin Pick', email: 'adm@x.test', cities: ['Pune'] })).cities, ['Pune'], 'Admin picks any city');
+});
