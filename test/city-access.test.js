@@ -235,3 +235,21 @@ test('FR-44 AC1-AC3: Admin or own-city Sourcing removes a supplier; refused whil
   await engine.removeVendor(ADMIN, puneV.id);
   assert.ok(!engine.vendor(puneV.id), 'AC1 Admin removes any');
 });
+
+test('FR-45 AC1/AC2: Sourcing edits only their own city settings; global settings stay Admin-only', async (t) => {
+  const { engine, call, login } = await boot(t);
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  const rules = [{ match_type: 'category', match: 'Leafy', close_time_ist: '04:00', arrival_cutoff_ist: null }];
+  const r = await call('PUT', '/api/staff/cities/pune', buyer, { close_time_ist: '04:45', delivery_hub: 'Hadapsar DC', rules, name: 'Hacked' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const pune = engine.settings().cities.find((c) => c.name === 'Pune');
+  assert.deepEqual([pune.close_time_ist, pune.delivery_hub, pune.rules.length], ['04:45', 'Hadapsar DC', 1], 'AC1 own city saved; name unchanged');
+  assert.equal((await call('PUT', '/api/staff/cities/Mumbai', buyer, { delivery_hub: 'X' })).status, 403, 'AC2 other city refused');
+  assert.equal(engine.settings().cities.find((c) => c.name === 'Mumbai').delivery_hub, 'Turbhe');
+  assert.equal((await call('PUT', '/api/staff/cities/Pune', buyer, { close_time_ist: '25:00' })).status, 400, 'bad time refused');
+  assert.equal((await call('PUT', '/api/admin/settings', buyer, { max_over_target_pct: 5 })).status, 403, 'AC2 global settings Admin-only');
+  assert.deepEqual((await call('GET', '/api/admin/settings', buyer)).json.my_cities, ['Pune']);
+  const log = (await call('GET', '/api/staff/audit', buyer)).json.entries.map((e) => e.title);
+  assert.ok(log.includes('Pune settings updated'), 'AC1 logged for that city');
+});

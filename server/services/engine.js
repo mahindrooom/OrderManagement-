@@ -363,6 +363,28 @@ export class Engine {
     });
   }
 
+  /** FR-45: Sourcing changes the times, hub and product rules of their own city; renaming, adding or removing cities and the global settings stay Admin-only. */
+  updateCity(actor, name, body) {
+    return this.mutate(async () => {
+      const s = this.settings();
+      const i = s.cities.findIndex((c) => c.name.toLowerCase() === String(name).toLowerCase());
+      if (i < 0) throw notFound('City not found');
+      const city = s.cities[i];
+      if (!this.canManageCity(actor, city.name)) throw forbidden(`You do not work in ${city.name}.`);
+      const pick = (k) => (body[k] !== undefined ? body[k] : city[k]);
+      const edited = { name: city.name, close_time_ist: pick('close_time_ist'), arrival_cutoff_ist: pick('arrival_cutoff_ist'), delivery_hub: pick('delivery_hub'), rules: pick('rules') };
+      let cities;
+      try {
+        cities = cleanCities(s.cities.map((c, j) => (j === i ? edited : c)));
+      } catch (e) {
+        throw bad(e.message);
+      }
+      await this.store.put('meta', { ...s, cities });
+      await this.audit(actor, 'CITY_SETTINGS_UPDATED', { title: `${city.name} settings updated`, data: edited, city: city.name });
+      return cities[i];
+    });
+  }
+
   upsertSku(actor, body) {
     return this.mutate(async () => {
       const code = String(body.sku_code || '').trim().toUpperCase();

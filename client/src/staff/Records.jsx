@@ -150,7 +150,8 @@ export function SettingsPanel({ isAdmin }) {
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-lg font-extrabold">Settings</h1>
-      {!isAdmin && <p className="text-sm text-slate-500">Read-only. Only admins can change settings.</p>}
+      {!isAdmin && <MyCitySettings data={data} />}
+      {!isAdmin && <p className="text-sm text-slate-500">Settings for all cities: read-only. Only admins can change them.</p>}
       <Card className="p-4">
         <form
           className="grid gap-4 sm:grid-cols-2"
@@ -162,9 +163,11 @@ export function SettingsPanel({ isAdmin }) {
           }}
         >
           <fieldset disabled={!isAdmin} className="contents">
-            <div className="sm:col-span-2">
-              <CitiesEditor cities={f.cities} onChange={(cities) => setF({ ...f, cities })} disabled={!isAdmin} />
-            </div>
+            {isAdmin && (
+              <div className="sm:col-span-2">
+                <CitiesEditor cities={f.cities} onChange={(cities) => setF({ ...f, cities })} />
+              </div>
+            )}
             <Field label="Rate ceiling above target (%)" hint="Empty = no cap (quotes above target are only flagged).">
               <input className={inputCls} type="number" min="0" step="1" value={f.max_over_target_pct} onChange={set('max_over_target_pct')} />
             </Field>
@@ -221,7 +224,32 @@ export function SettingsPanel({ isAdmin }) {
 const MATCH = { category: 'Category', sku_prefix: 'SKU code starts with', sku: 'Exact SKU code' };
 const blankCity = () => ({ name: '', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: '', rules: [] });
 
-function CitiesEditor({ cities, onChange, disabled }) {
+/** FR-45: Sourcing edits the times, hub and product rules of their own city. */
+function MyCitySettings({ data }) {
+  const mine = data.my_cities.map((n) => n.toLowerCase());
+  const [cities, setCities] = useState(data.settings.cities.filter((c) => mine.includes(c.name.toLowerCase())));
+  const [busy, run] = useAction();
+  if (!cities.length) return null;
+  const save = async (e) => {
+    e.preventDefault();
+    for (const c of cities) {
+      const r = await run('city', () => api(`/staff/cities/${encodeURIComponent(c.name)}`, { method: 'PUT', body: c }), `${c.name} settings saved`);
+      if (!r) return;
+    }
+  };
+  return (
+    <Card className="p-4">
+      <form className="space-y-3" onSubmit={save}>
+        <CitiesEditor cities={cities} onChange={setCities} fixed />
+        <Button type="submit" busy={busy === 'city'}>
+          Save {cities.map((c) => c.name).join(', ')} settings
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function CitiesEditor({ cities, onChange, disabled, fixed }) {
   const upd = (i, patch) => onChange(cities.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const updRule = (i, k, patch) => upd(i, { rules: cities[i].rules.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
   return (
@@ -239,7 +267,7 @@ function CitiesEditor({ cities, onChange, disabled }) {
             <Field label="City">
               <div className="relative">
                 <MapPin className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
-                <input className={inputCls + ' pl-10'} value={c.name} onChange={(e) => upd(i, { name: e.target.value })} placeholder="e.g. Pune" required />
+                <input className={inputCls + ' pl-10'} value={c.name} disabled={fixed} onChange={(e) => upd(i, { name: e.target.value })} placeholder="e.g. Pune" required />
               </div>
             </Field>
             <Field label="Bidding cut-off">
@@ -249,7 +277,7 @@ function CitiesEditor({ cities, onChange, disabled }) {
               <input className={inputCls} type="time" required value={c.arrival_cutoff_ist} onChange={(e) => upd(i, { arrival_cutoff_ist: e.target.value })} />
             </Field>
             <div className="flex items-end">
-              {!disabled && cities.length > 1 && (
+              {!disabled && !fixed && cities.length > 1 && (
                 <Button type="button" variant="ghost" className="h-11" title="Remove city" onClick={() => confirm(`Remove ${c.name || 'this city'} and its rules?`) && onChange(cities.filter((_, j) => j !== i))}>
                   <Trash2 className="size-4" />
                 </Button>
@@ -312,7 +340,7 @@ function CitiesEditor({ cities, onChange, disabled }) {
           </div>
         </div>
       ))}
-      {!disabled && (
+      {!disabled && !fixed && (
         <Button type="button" size="sm" variant="secondary" onClick={() => onChange([...cities, blankCity()])}>
           <Plus className="size-4" /> Add city
         </Button>

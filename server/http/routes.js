@@ -191,7 +191,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   // ---------------------------------------------------------------- admin
   r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
-  r.get('/admin/settings', staff, wrap(() => ({ settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
+  r.put('/staff/cities/:name', staff, wrap((req) => engine.updateCity(req.user, req.params.name, req.body || {}))); // FR-45
+  r.get('/admin/settings', staff, wrap((req) => ({ my_cities: engine.userCities(req.user), settings: publicSettings(engine.settings()), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));
   r.get('/admin/staff', admin, wrap(() => ({ users: engine.staffUsers() }))); // FR-40 AC2
   r.post('/admin/staff', admin, wrap((req) => {
     if (cfg.adminEmails.includes(String(req.body?.email || '').trim().toLowerCase())) throw new AppError(409, 'This email is an Admin');

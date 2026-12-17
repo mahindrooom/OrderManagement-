@@ -222,3 +222,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Admin, or Sourcing of the supplier's city, removes a supplier after a confirmation: the supplier record, their login and alert subscriptions are deleted; they can no longer sign in and leave the Suppliers list. Sourcing of another city is refused (403).
 - AC2: Refused (409) while the supplier has an active quote, an open order or a pending Round 2 offer in a live indent; staff switch them off instead and remove them after the indent closes.
 - AC3: Closed indents, PO/summary exports and the audit log keep the supplier's name; the removal is logged.
+
+### FR-45 Sourcing edits their own city's settings (Traces: FR-37, FR-40; owner request 2026-12-17)
+- AC1: Sourcing changes the bidding cut-off, arrival time, delivery hub and product rules of their own city (Settings -> their city card); the change is logged for that city.
+- AC2: Another city's settings are refused (403) and not shown to them; renaming, adding or removing cities and the global settings (rate ceiling, rating weights, Round 2 auto-open) stay Admin-only.
