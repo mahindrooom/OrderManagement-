@@ -115,6 +115,7 @@ function indentMeta(indent) {
     status: indent.status,
     cancel_reason: indent.cancel_reason,
     closed_by: indent.closed_by,
+    round2_final: indent.round2_final || null, // FR-50 AC3
     created_at: indent.created_at,
     created_by: indent.created_by,
     delivery: indent.delivery,

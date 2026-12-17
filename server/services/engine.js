@@ -982,7 +982,7 @@ export class Engine {
     indent.window.lock_delay_seconds = source === 'AUTO' ? Math.max(...items.map((i) => i.lock_delay_seconds || 0)) : null;
 
     const gaps = items.filter((i) => i.matched && this.deriveItem(indent, i).remaining > 0);
-    const autoR2 = this.settings().auto_round2_on_gap;
+    const autoR2 = this.settings().auto_round2_on_gap && !indent.round2_final; // FR-50 AC2
     if (autoR2) for (const it of gaps) this._openR2(it, actor, now);
 
     const req = items.reduce((n, i) => n + i.required_qty, 0);
@@ -1090,7 +1090,7 @@ export class Engine {
       award.released_qty = round3(award.released_qty + q);
       award.releases.push({ qty: q, reason: why.slice(0, 200), at });
       const d = this.deriveItem(indent, item);
-      const autoR2 = this.settings().auto_round2_on_gap;
+      const autoR2 = this.settings().auto_round2_on_gap && !indent.round2_final; // FR-50 AC2
       const r2opened = autoR2 && item.round2.status !== 'ACTIVE';
       if (autoR2) this._openR2(item, actor, at);
       await this.store.put('indents', indent);
@@ -1105,7 +1105,7 @@ export class Engine {
       this.notifier.staff({
         severity: 'critical',
         title: `Shortfall: ${item.item_name} −${q} ${item.unit}`,
-        body: `${vendor.name}: ${why}. Gap ${d.remaining} ${item.unit}.${autoR2 ? ' Round 2 is open.' : ' Open Round 2 to re-source.'}`,
+        body: `${vendor.name}: ${why}. Gap ${d.remaining} ${item.unit}.${autoR2 ? ' Round 2 is open.' : indent.round2_final ? ' Round 2 is closed for good: call suppliers to re-source.' : ' Open Round 2 to re-source.'}`,
         tag: `release-${item.sku_code}`,
       }, indent.city);
       if (autoR2) this._notifyR2(indent, [item], vendor.id);
@@ -1134,6 +1134,7 @@ export class Engine {
   openRound2(actor, { indent_id, sku_codes } = {}) {
     return this.mutate(async () => {
       const indent = this._requireIndent(actor, indent_id);
+      if (indent.round2_final) throw conflict('Round 2 is closed for good for this indent'); // FR-50 AC2
       const targets = indent.items.filter((i) => i.matched && i.locked_at && (!sku_codes?.length || sku_codes.includes(i.sku_code)) && this.deriveItem(indent, i).remaining > 0);
       if (!targets.length) throw conflict('No shortfall to re-offer among lines past their cut-off');
       const at = this.iso();
@@ -1158,19 +1159,26 @@ export class Engine {
     });
   }
   /** FR-47: end Round 2 for every open item of the indent; accepted offers stay, waiting suppliers are told. */
-  stopRound2(actor, { indent_id }) {
+  /** FR-47; with `final` (FR-50 AC2) Round 2 also cannot open again for this indent. */
+  stopRound2(actor, { indent_id, final: finalFlag }) {
+    const final = finalFlag === true; // an irreversible step: only a real true
     return this.mutate(async () => {
       const indent = this._requireIndent(actor, indent_id);
       const items = indent.items.filter((i) => i.round2.status === 'ACTIVE');
-      if (!items.length) throw conflict('Round 2 is not open for any item');
+      if (final) {
+        if (indent.round2_final) throw conflict('Round 2 is already closed for good');
+        const bidding = indent.items.filter((i) => !i.locked_at).length;
+        if (bidding) throw conflict(`${bidding} line(s) are still in bidding. Close Round 2 for good after the last cut-off.`);
+        indent.round2_final = { at: this.iso(), by: actor.email };
+      } else if (!items.length) throw conflict('Round 2 is not open for any item');
       for (const item of items) {
         const waiting = this.pendingQueue(item).map((a) => a.vendor_id);
         this._closeR2(item, 'STOPPED_BY_SOURCING');
         this.notifier.vendors(waiting, { title: `Round 2 closed: ${item.item_name}`, body: 'Pluckk no longer needs this. Your application is closed.', tag: `r2stop-${item.sku_code}` });
       }
       await this.store.put('indents', indent);
-      await this.audit(actor, 'ROUND2_STOPPED', { severity: 'warning', title: `Round 2 stopped for ${items.length} SKU(s)`, message: items.map((i) => i.item_name).join(', '), indent });
-      return { stopped: items.map((i) => i.sku_code) };
+      await this.audit(actor, final ? 'ROUND2_FINAL' : 'ROUND2_STOPPED', { severity: 'warning', title: final ? `Round 2 closed for good${items.length ? ` (${items.length} SKU(s) stopped)` : ''}` : `Round 2 stopped for ${items.length} SKU(s)`, message: items.map((i) => i.item_name).join(', '), indent });
+      return { stopped: items.map((i) => i.sku_code), final: Boolean(final) };
     });
   }
 
@@ -1303,6 +1311,7 @@ export class Engine {
       const item = this._item(indent, sku_code);
       const d = this.deriveItem(indent, item);
       if (d.remaining <= 0) throw conflict('Item is already covered');
+      if (item.locked_at && indent.round2_final) throw conflict('Round 2 is closed for good for this indent'); // FR-50 AC2
       const targets = this.catalogVendorsFor(item, { city: indent.city });
       this.notifier.vendors(
         targets.map((v) => v.id),

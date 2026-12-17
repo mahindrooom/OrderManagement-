@@ -1,6 +1,6 @@
 import { Zap, Check, X, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { api } from '../api.js';
-import { Badge, Button, Card, Empty, cx, inr, istMs, qty, useAction } from '../ui.jsx';
+import { Badge, Button, Card, Empty, cx, inr, istMs, istTime, qty, useAction } from '../ui.jsx';
 
 export default function Round2({ board }) {
   const [busy, run] = useAction();
@@ -12,6 +12,7 @@ export default function Round2({ board }) {
   const gaps = short.filter((i) => i.remaining_qty > 0);
   const notOpen = gaps.filter((i) => i.round2.status !== 'ACTIVE');
   const r2open = board.items.filter((i) => i.round2.status === 'ACTIVE');
+  const final = board.indent.round2_final; // FR-50
 
   // FR-33: one WhatsApp message per supplier, listing only the gaps that supplier carries.
   const waPhone = (p) => {
@@ -35,14 +36,24 @@ export default function Round2({ board }) {
       <Card className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-lg font-extrabold">Gaps & Round 2 (Fastest Finger First)</h1>
+          {final ? (
+            <p className="text-sm text-slate-600">
+              <Badge tone="slate">Closed for good</Badge> Round 2 was closed for this indent at {istTime(final.at)} by {final.by}. It opens again with the next indent.
+            </p>
+          ) : gaps.length === 0 && stillBidding === 0 ? (
+            <p className="text-sm text-slate-600">
+              <Badge tone="green">Complete</Badge> All gaps are filled.{board.settings.auto_round2_on_gap ? ' Round 2 opens again automatically only if a supplier releases a quantity.' : ''}
+            </p>
+          ) : (
           <p className="text-sm text-slate-600">
             {gaps.length} SKU(s) short. Applications are listed by server arrival time; review the first in line to move on.
             {board.settings.auto_round2_on_gap ? ' Round 2 opens automatically for gaps.' : ''}
             {stillBidding > 0 ? ` ${stillBidding} line(s) are still in bidding and not shown here.` : ''}
           </p>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          {notOpen.length > 0 && (
+          {!final && notOpen.length > 0 && (
             <Button variant="warning" busy={busy === 'all'} onClick={() => run('all', () => api('/staff/round2/open', { method: 'POST', body: { indent_id: board.indent.id } }), (r) => `Round 2 opened for ${r.opened.length} SKU(s)`)}>
               <Zap className="size-4" /> Open Round 2 for all gaps ({notOpen.length})
             </Button>
@@ -59,10 +70,22 @@ export default function Round2({ board }) {
               <X className="size-4" /> Stop Round 2 ({r2open.length})
             </Button>
           )}
+          {!final && stillBidding === 0 && (
+            <Button
+              variant="secondary"
+              busy={busy === 'final'}
+              onClick={() =>
+                confirm('Close Round 2 for good for this indent? Open items stop, waiting suppliers are told, and Round 2 cannot be opened again until the next indent. Accepted offers stay.') &&
+                run('final', () => api('/staff/round2/stop', { method: 'POST', body: { indent_id: board.indent.id, final: true } }), 'Round 2 closed for good')
+              }
+            >
+              <CheckCircle2 className="size-4" /> Close Round 2 for good
+            </Button>
+          )}
         </div>
       </Card>
 
-      {gaps.length > 0 && (
+      {!final && gaps.length > 0 && (
         <Card className="p-4">
           <div className="font-bold">Message suppliers on WhatsApp</div>
           <p className="text-sm text-slate-600">Each button opens that supplier's chat with only the gaps they supply (from their catalogue). Press send in WhatsApp.</p>
@@ -114,7 +137,7 @@ export default function Round2({ board }) {
               <div className="flex items-center gap-2">
                 {i.remaining_qty > 0 ? <Badge tone="red">Short {qty(i.remaining_qty, i.unit)}</Badge> : <Badge tone="green">Covered</Badge>}
                 <Badge tone={i.round2.status === 'ACTIVE' ? 'amber' : 'slate'}>Round 2 {i.round2.status.toLowerCase()}</Badge>
-                {i.round2.status !== 'ACTIVE' && i.remaining_qty > 0 && (
+                {!final && i.round2.status !== 'ACTIVE' && i.remaining_qty > 0 && (
                   <Button size="sm" variant="warning" busy={busy === `o${i.sku_code}`} onClick={() => run(`o${i.sku_code}`, () => api('/staff/round2/open', { method: 'POST', body: { indent_id: board.indent.id, sku_codes: [i.sku_code] } }), 'Round 2 opened')}>
                     Open
                   </Button>

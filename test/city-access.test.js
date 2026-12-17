@@ -313,6 +313,44 @@ test('FR-47 AC1/AC2: Stop Round 2 ends it for every open item; waiting suppliers
   assert.equal((await call('POST', '/api/vendor/round2/apply', await login(SUPPLIER), { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 5, rate: 20 })).status, 409, 'AC1 no new applications');
 });
 
+test('FR-50 AC2/AC3: Close Round 2 for good: open items stop, nothing reopens it (by hand or auto) until the next indent', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER });
+  await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
+  const ind = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune' });
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  const final = () => call('POST', '/api/staff/round2/stop', buyer, { indent_id: ind.id, final: true });
+  assert.equal((await final()).status, 409, 'AC3 refused while lines are still in bidding');
+  const supplier = { role: 'VENDOR', vendor_id: v.id, email: SUPPLIER };
+  await engine.submitQuote(supplier, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 10 });
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id); // 10 awarded, gap 40 -> Round 2 opens automatically
+  await engine.applyRound2(supplier, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 10, rate: 20 });
+  assert.equal((await call('POST', '/api/staff/round2/stop', buyer, { indent_id: ind.id, final: 'false' })).status, 200);
+  assert.equal(engine.store.get('indents', ind.id).round2_final, undefined, 'only a real true closes for good');
+  await engine.openRound2(ADMIN, { indent_id: ind.id });
+  await engine.applyRound2(supplier, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01', qty: 10, rate: 20 });
+  await engine.addStaff(ADMIN, { email: 'mum.sourcing@pluckk.in', name: 'Mum', cities: ['Mumbai'] });
+  const mum = { ...engine.store.find('users', (u) => u.email === 'mum.sourcing@pluckk.in') };
+  await assert.rejects(engine.stopRound2(mum, { indent_id: ind.id, final: true }), { status: 403 }, 'AC3 other city refused');
+  const r = await final();
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const item = () => engine.store.get('indents', ind.id).items[0];
+  assert.equal(item().round2.status, 'CLOSED', 'AC2 open item stopped');
+  assert.equal(item().round2.applications.at(-1).status, 'NOT_NEEDED', 'AC2 waiting application dropped');
+  assert.equal((await call('GET', '/api/staff/board?city=Pune', buyer)).json.indent.round2_final.by, PUNE_BUYER, 'AC3 board shows who closed it');
+  assert.equal((await call('POST', '/api/staff/round2/open', buyer, { indent_id: ind.id })).status, 409, 'AC2 cannot open again by hand');
+  assert.equal((await final()).status, 409, 'already closed for good');
+  await assert.rejects(engine.sendSos(ADMIN, { indent_id: ind.id, sku_code: 'PLK-VEG-POT-01' }), { status: 409 }, 'AC2 no SOS asking to apply');
+  await engine.releaseAward(supplier, { award_id: item().awards[0].id, qty: 5, reason: 'rain' });
+  assert.equal(item().round2.status, 'CLOSED', 'AC2 a supplier release does not reopen it');
+  await engine.reopenWindow(ADMIN, { indent_id: ind.id });
+  await engine.lockWindow(ADMIN, 'MANUAL', ind.id);
+  assert.notEqual(item().round2.status, 'ACTIVE', 'AC2 a new cut-off gap does not reopen it automatically');
+  const next = await engine.createIndent(ADMIN, { rows: rows(50), city: 'Pune', replace: true });
+  assert.equal(engine.store.get('indents', next.id).round2_final, undefined, 'AC3 the next indent starts with Round 2 available');
+});
+
 test('FR-49 AC1/AC2: Admin adds a city Sourcing user; that user adds suppliers who land in their own city only', async (t) => {
   const { engine, call, login } = await boot(t);
   await engine.addStaff(ADMIN, { email: 'mum.sourcing@pluckk.in', name: 'Mum', cities: ['Mumbai'] });

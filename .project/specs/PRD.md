@@ -245,3 +245,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-49 City rollout: Admin adds each city's Sourcing, Sourcing adds that city's suppliers (Traces: FR-40, FR-43; owner request 2026-12-17)
 - AC1: A supplier that Sourcing adds (Onboard form or CSV import) without a city belongs to that Sourcing user's city; the Onboard form shows that city fixed. Admin still picks any city.
 - AC2: Sourcing cannot add a supplier to another city (403), and suppliers added in one city are not listed for another city's Sourcing.
+
+### FR-50 Round 2: finished when filled; close for good (Traces: FR-20, FR-47; owner request 2026-12-17)
+- AC1: When every gap past its cut-off is filled, the Gaps & Round 2 screen shows Round 2 as complete (each filled item already closes itself).
+- AC2: After the last line's cut-off, Admin or own-city Sourcing can "Close Round 2 for good" (with a confirm): open items stop as in FR-47, and Round 2 cannot open again for that indent, neither by hand (409) nor automatically on a gap or a supplier release. Stop / re-open (FR-47) stays available until then.
+- AC3: The screen shows Round 2 closed for good with the time and who closed it; Open buttons are hidden. The next indent starts with Round 2 available again. Refused while lines are still in bidding (409) and for another city (403).

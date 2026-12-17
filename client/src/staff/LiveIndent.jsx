@@ -277,7 +277,7 @@ function ItemsTable({ board }) {
                     <StatusBadge status={i.status} />
                   </td>
                   <td className="px-2 text-right" onClick={(e) => e.stopPropagation()}>
-                    {i.matched && i.remaining_qty > 0 && (
+                    {i.matched && i.remaining_qty > 0 && !(i.locked_at && board.indent.round2_final) && (
                       <Button size="sm" variant="ghost" busy={busy === i.sku_code} title="Alert catalogue suppliers" onClick={() => run(i.sku_code, () => api('/staff/sos', { method: 'POST', body: { indent_id: board.indent.id, sku_code: i.sku_code } }), (r) => `SOS sent to ${r.sent_to} supplier(s)`)}>
                         <Megaphone className="size-4" />
                       </Button>
