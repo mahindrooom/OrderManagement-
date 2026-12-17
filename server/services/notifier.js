@@ -68,7 +68,7 @@ export class Notifier {
     const works = (role, userId) => {
       const u = this.store.get('users', userId); // read now: a user may have changed cities since connecting
       if (u?.active === false) return false; // FR-43: switched off
-      return role === 'ADMIN' || (role === 'SOURCING' && (!c || u?.cities?.some((x) => x.toLowerCase() === c)));
+      return role === 'ADMIN' || (role === 'SOURCING' && (!c || u?.cities?.[0]?.toLowerCase() === c)); // DS-007: Sourcing works in their first city only
     };
     for (const s of this.io?.sockets.sockets.values() || []) if (works(s.data.user?.role, s.data.user?.id)) s.emit('alert', this._alert(msg));
     this._push((s) => works(s.role, s.user_id), msg);

@@ -547,7 +547,7 @@ export class Engine {
       if (body.active !== undefined) next.active = Boolean(body.active);
       if (body.cities !== undefined) {
         next.cities = this._oneCity(body.cities);
-        if (actor.role !== 'ADMIN' && !next.cities.length) throw bad('Pick the supplier’s city. Only Admin can leave it empty.'); // QA T-018: a cleared city made the supplier serve every city
+        if (actor.role !== 'ADMIN' && !next.cities.length && v.cities?.length) throw bad('Pick the supplier’s city. Only Admin can leave it empty.'); // QA T-018: a cleared city made the supplier serve every city
         this._checkVendorCity(actor, next.cities);
       }
       await this.store.put('vendors', next);

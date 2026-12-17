@@ -15,21 +15,22 @@
 | FR-34 | **none** | 3 | **none** | 1 (test\supplier-application.test.js:108) | 6 |
 | FR-35 | **none** | 3 | **none** | **0**  | 2 |
 | FR-36 | **none** | 3 | **none** | 1 (test\google-login.test.js:154) | 3 |
-| FR-37 | **none** | 5 | **none** | 4 (test\city-access.test.js:1, test\city-access.test.js:41) | 16 |
+| FR-37 | **none** | 5 | DS-007 | 4 (test\city-access.test.js:1, test\city-access.test.js:41) | 16 |
 | FR-38 | **none** | 3 | **none** | 2 (test\city-access.test.js:122, test\city-access.test.js:160) | 2 |
 | FR-39 | **none** | 3 | **none** | **0**  | 2 |
-| FR-40 | **none** | 4 | **none** | 9 (test\catalogue-grouping.test.js:117, test\city-access.test.js:113) | 9 |
-| FR-41 | **none** | 2 | **none** | 2 (test\e2e.test.js:119, test\e2e.test.js:151) | 2 |
-| FR-42 | **none** | 2 | **none** | 2 (test\city-access.test.js:174, test\e2e.test.js:209) | 5 |
-| FR-43 | **none** | 3 | **none** | 1 (test\city-access.test.js:193) | 8 |
-| FR-44 | **none** | 3 | **none** | 1 (test\city-access.test.js:215) | 3 |
-| FR-45 | **none** | 2 | **none** | 1 (test\city-access.test.js:240) | 3 |
-| FR-46 | **none** | 4 | **none** | 2 (test\city-access.test.js:211, test\google-login.test.js:176) | 14 |
-| FR-47 | **none** | 2 | **none** | 1 (test\city-access.test.js:294) | 2 |
-| FR-48 | **none** | 3 | **none** | 1 (test\city-access.test.js:265) | 3 |
-| FR-49 | **none** | 2 | **none** | 1 (test\city-access.test.js:316) | 0 |
+| FR-40 | **none** | 4 | DS-007 | 11 (test\catalogue-grouping.test.js:117, test\city-access.test.js:113) | 11 |
+| FR-41 | **none** | 2 | DS-009 | 3 (test\city-access.test.js:383, test\e2e.test.js:119) | 2 |
+| FR-42 | **none** | 2 | DS-007 | 4 (test\city-access.test.js:174, test\city-access.test.js:440) | 6 |
+| FR-43 | **none** | 3 | DS-008 | 2 (test\city-access.test.js:193, test\city-access.test.js:440) | 8 |
+| FR-44 | **none** | 3 | DS-009 | 2 (test\city-access.test.js:215, test\city-access.test.js:458) | 3 |
+| FR-45 | **none** | 2 | DS-007 | 3 (test\city-access.test.js:240, test\city-access.test.js:429) | 4 |
+| FR-46 | **none** | 4 | DS-008 | 2 (test\city-access.test.js:211, test\google-login.test.js:176) | 14 |
+| FR-47 | **none** | 2 | DS-010 | 2 (test\city-access.test.js:294, test\city-access.test.js:407) | 5 |
+| FR-48 | **none** | 3 | DS-010 | 1 (test\city-access.test.js:265) | 3 |
+| FR-49 | **none** | 2 | DS-007 | 1 (test\city-access.test.js:354) | 0 |
+| FR-50 | **none** | 3 | DS-010 | 1 (test\city-access.test.js:316) | 7 |
 
-## Structural gaps (63)
+## Structural gaps (53)
 
 - FR-03: no 'Traces: BR-###' (scope not justified by BRD)
 - FR-25: no 'Traces: BR-###' (scope not justified by BRD)
@@ -51,32 +52,22 @@
 - FR-36: no 'Traces: BR-###' (scope not justified by BRD)
 - FR-36: no DS item implements it (no design)
 - FR-37: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-37: no DS item implements it (no design)
 - FR-38: no 'Traces: BR-###' (scope not justified by BRD)
 - FR-38: no DS item implements it (no design)
 - FR-39: no 'Traces: BR-###' (scope not justified by BRD)
 - FR-39: no DS item implements it (no design)
 - FR-39: no test references it (no test evidence)
 - FR-40: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-40: no DS item implements it (no design)
 - FR-41: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-41: no DS item implements it (no design)
 - FR-42: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-42: no DS item implements it (no design)
 - FR-43: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-43: no DS item implements it (no design)
 - FR-44: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-44: no DS item implements it (no design)
 - FR-45: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-45: no DS item implements it (no design)
 - FR-46: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-46: no DS item implements it (no design)
 - FR-47: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-47: no DS item implements it (no design)
 - FR-48: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-48: no DS item implements it (no design)
 - FR-49: no 'Traces: BR-###' (scope not justified by BRD)
-- FR-49: no DS item implements it (no design)
+- FR-50: no 'Traces: BR-###' (scope not justified by BRD)
 - FR-01: referenced in test\google-login.test.js:98, GAP_ANALYSIS.md:33 but not defined in specs/design (orphan)
 - FR-02: referenced in GAP_ANALYSIS.md:34 but not defined in specs/design (orphan)
 - FR-04: referenced in GAP_ANALYSIS.md:36 but not defined in specs/design (orphan)
@@ -89,10 +80,10 @@
 - FR-14: referenced in GAP_ANALYSIS.md:14, GAP_ANALYSIS.md:43 but not defined in specs/design (orphan)
 - FR-16: referenced in GAP_ANALYSIS.md:44 but not defined in specs/design (orphan)
 - FR-18: referenced in GAP_ANALYSIS.md:45 but not defined in specs/design (orphan)
-- FR-19: referenced in GAP_ANALYSIS.md:21, GAP_ANALYSIS.md:46, server\services\views.js:290 but not defined in specs/design (orphan)
+- FR-19: referenced in GAP_ANALYSIS.md:21, GAP_ANALYSIS.md:46, server\services\views.js:294 but not defined in specs/design (orphan)
 - FR-20: referenced in GAP_ANALYSIS.md:47 but not defined in specs/design (orphan)
 - FR-22: referenced in GAP_ANALYSIS.md:48 but not defined in specs/design (orphan)
-- FR-23: referenced in GAP_ANALYSIS.md:26, GAP_ANALYSIS.md:49, server\http\routes.js:222 but not defined in specs/design (orphan)
+- FR-23: referenced in GAP_ANALYSIS.md:26, GAP_ANALYSIS.md:49, server\http\routes.js:226 but not defined in specs/design (orphan)
 - FR-24: referenced in GAP_ANALYSIS.md:27, GAP_ANALYSIS.md:50 but not defined in specs/design (orphan)
 
 _Structure only. Each AC still needs semantic verification (read code, run tests)._

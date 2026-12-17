@@ -184,8 +184,8 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 
 ### FR-37 City-based access: each user works in the cities they pick (Traces: BR-01, BR-02; owner request 2026-12-08; D-009)
 - AC1: One active indent per city; indents of different cities run at the same time. A new upload replaces only the active indent of its own city.
-- AC2: A Sourcing user works in one city (FR-40; D-010). The console shows one of their cities at a time (switch when they hold several); asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
-- AC3: A supplier picks the city they supply once; later changes only by Pluckk staff (FR-42). They see, quote and apply only on indents of those cities, one city at a time (switch when they hold several).
+- AC2: A Sourcing user works in one city (FR-40; D-010). The console shows their city; asking for another city's board shows one of their own instead. Indent history lists only their cities; PO/summary exports, Round 2 and every indent action naming an indent outside their cities are refused (403). Admin sees and acts on every city.
+- AC3: A supplier picks the city they supply once; later changes only by Pluckk staff (FR-42). They see, quote and apply only on indents of their city.
 - AC4: Staff alerts about an indent (shortfall, cut-off, Round 2 applicant) reach only staff who manage that indent's city (Admin always).
 - AC5: A user with no cities picked is asked to pick before using the app (Sourcing and supplier). Until then a supplier with no city is treated as serving all cities; Sourcing with no city sees no city (FR-40 AC3).
 
@@ -234,7 +234,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC4: Signing out, or signing in as someone else, in one tab applies to every open tab of the app on that device.
 
 ### FR-47 Stop Round 2 for the whole indent (Traces: FR-20; owner request 2026-12-17)
-- AC1: Admin or own-city Sourcing ends Round 2 for every open item at once (Gaps & Round 2 -> Stop Round 2); waiting applications are dropped and no new ones are taken; offers already accepted stay as orders.
+- AC1: Admin or own-city Sourcing ends Round 2 for every open item at once (Gaps & Round 2 -> Stop Round 2); waiting applications are dropped and no new ones are taken; offers already accepted stay as orders. A stopped item is not reopened automatically by a later supplier release; staff can open it again by hand (FR-50 "close for good" also blocks that).
 - AC2: Suppliers whose application was waiting get an alert that it is no longer needed; the stop is in the audit log.
 
 ### FR-48 Cancel an indent (Traces: FR-37; owner request 2026-12-17)
