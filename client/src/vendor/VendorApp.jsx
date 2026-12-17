@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gavel, Package, History, BookOpen, LogOut, Clock, Lock, Zap, MapPin, Search, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api, useLiveBoard } from '../api.js';
-import { Badge, Button, Card, CityBar, ConnectionDot, Empty, Field, InstallApp, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useToast } from '../ui.jsx';
+import { Badge, Button, Card, CityBar, ConnectionDot, Empty, Field, InstallApp, Modal, PushPrompt, chime, cx, inputCls, inr, ist, istTime, qty, useAction, useCountdown, useHistoryTab, useToast } from '../ui.jsx';
 
 const TABS = [
   { id: 'bid', label: 'Live bidding', icon: Gavel },
@@ -12,7 +12,7 @@ const TABS = [
 
 export default function VendorApp({ user, onLogout }) {
   const toast = useToast();
-  const [tab, setTab] = useState('bid');
+  const [tab, setTab] = useHistoryTab('bid', user.id); // FR-46
   const [city, setCity] = useState(null); // FR-37
   const { board, connected, error } = useLiveBoard('/vendor/board', (a) => {
     toast(a);

@@ -172,3 +172,22 @@ test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared ph
   assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1 }, 'AC2 current login does');
 });
 
+
+test('FR-46 AC3: each app open renews a 30-day login; switching the supplier off ends it for good', async (t) => {
+  const { ctx, base, login } = await boot(t);
+  const admin = { id: 'a', email: 'om.mahindroo@pluckk.co.in', role: 'ADMIN' };
+  const v = await ctx.engine.onboardVendor(admin, { name: 'Ramesh', email: 'ramesh@gmail.com' });
+  const first = (await login(idToken())).body.token;
+  const me = async (token) => fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+  const r = await me(first);
+  assert.equal(r.status, 200);
+  const renewed = (await r.json()).token;
+  const days = (jwt.decode(renewed).exp - Date.now() / 1000) / 86400;
+  assert.ok(days > 29.9 && days <= 30, `renewed for ${days} days`);
+  assert.equal((await me(renewed)).status, 200, 'renewed token works');
+  await ctx.engine.updateVendor(admin, v.id, { active: false });
+  assert.equal((await me(renewed)).status, 401, 'switched off -> signed out');
+  await ctx.engine.updateVendor(admin, v.id, { active: true });
+  assert.equal((await me(renewed)).status, 401, 'switched back on -> old login stays ended');
+  assert.equal((await login(idToken())).status, 200, 'a fresh sign-in works');
+});

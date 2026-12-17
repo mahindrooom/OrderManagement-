@@ -394,3 +394,23 @@ export function CityBar({ board, onCity, canPick, single, hint = 'You can change
   );
 }
 CityBar.STAFF_HINT = 'After this only an Admin can change it.'; // FR-40 AC1
+
+/** FR-46 AC1: each screen (tab) is a history entry, so the phone's Back button returns to the previous screen.
+ *  Entries carry the user id, so another login never inherits the previous user's screen. */
+export function useHistoryTab(home, user) {
+  const [tab, setTabState] = useState(() => (history.state?.user === user && history.state.tab) || home);
+  const current = useRef(tab);
+  current.current = tab;
+  useEffect(() => {
+    if (history.state?.user !== user) history.replaceState({ tab: home, user }, '');
+    const back = (e) => setTabState((e.state?.user === user && e.state.tab) || home);
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [home, user]);
+  const setTab = useCallback((next) => {
+    if (next === current.current) return;
+    history.pushState({ tab: next, user }, '');
+    setTabState(next);
+  }, [user]);
+  return [tab, setTab];
+}

@@ -20,4 +20,5 @@
 | T-017 | GRNs from WMS emails: vendorportal@ mailbox CC'd, Apps Script posts parsed GRN to the app (blocked: sample GRN emails, sender address, mailbox) | D-008 | - | todo |
 | T-018 | Sourcing one city (Admin changes), city-scoped supplier admin; hide supplier standing before cut-off | FR-40..FR-45, D-010 | claude | review |
 | T-016 | Login: Already a supplier / New vendor | FR-39 | claude | done |
+| T-019 | Installed app: Back moves between screens; login remembered 30 days | FR-46, D-011 | claude | review |
 | T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |

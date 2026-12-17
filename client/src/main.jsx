@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import { session, setUnauthorizedHandler, api } from './api.js';
+import { session, setUnauthorizedHandler, api, KEY } from './api.js';
 import { ToastProvider } from './ui.jsx';
 import Login from './Login.jsx';
 import VendorApp from './vendor/VendorApp.jsx';
@@ -34,10 +34,20 @@ function Root() {
       setS(null);
     });
     // Validate a saved session once (token may have expired or role changed).
+    // FR-46 AC3: each app open renews the remembered login.
     if (s?.token)
       api('/auth/me')
-        .then((r) => setS((cur) => (cur ? { ...cur, user: r.user } : cur)))
+        .then((r) => {
+          if (session.get()?.user?.id !== r.user.id) return; // signed out or switched user meanwhile
+          const next = { ...session.get(), token: r.token, user: r.user };
+          session.set(next);
+          setS(next);
+        })
         .catch(() => {});
+    // FR-46 AC4: sign-out or a different login in another tab applies here too.
+    const userOf = (v) => (v ? JSON.parse(v)?.user?.id : null);
+    const other = (e) => e.key === KEY && userOf(e.oldValue) !== userOf(e.newValue) && location.reload(); // not on a mere renewal
+    window.addEventListener('storage', other);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

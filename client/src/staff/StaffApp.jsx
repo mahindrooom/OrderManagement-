@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell, UserCog } from 'lucide-react';
 import { useLiveBoard } from '../api.js';
-import { Badge, CityBar, ConnectionDot, InstallApp, PushPrompt, chime, cx, useToast, istTime } from '../ui.jsx';
+import { Badge, CityBar, ConnectionDot, InstallApp, PushPrompt, chime, cx, useHistoryTab, useToast, istTime } from '../ui.jsx';
 import LiveIndent from './LiveIndent.jsx';
 import Round2 from './Round2.jsx';
 import { Vendors, SkuMaster } from './Directory.jsx';
@@ -10,7 +10,7 @@ import { IndentHistory, AuditLog, SettingsPanel, Team } from './Records.jsx';
 export default function StaffApp({ user, onLogout }) {
   const toast = useToast();
   const isAdmin = user.role === 'ADMIN';
-  const [tab, setTab] = useState('live');
+  const [tab, setTab] = useHistoryTab('live', user.id); // FR-46
   const [alerts, setAlerts] = useState([]);
   const [unread, setUnread] = useState(0);
   const [city, setCity] = useState(null); // FR-37

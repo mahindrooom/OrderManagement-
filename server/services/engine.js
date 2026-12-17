@@ -540,6 +540,8 @@ export class Engine {
       if (body.active !== undefined) next.active = Boolean(body.active);
       if (body.cities !== undefined) this._checkVendorCity(actor, (next.cities = this._oneCity(body.cities)));
       await this.store.put('vendors', next);
+      const login = body.active === false && this.store.find('users', (u) => u.email === v.email);
+      if (login) await this.store.put('users', { ...login, session_v: (login.session_v || 0) + 1 }); // FR-46 AC3: switching off ends remembered logins for good
       await this.audit(actor, 'VENDOR_UPDATED', { title: `Updated supplier ${next.name}`, data: body, city: next.cities?.[0] });
       return next;
     });
@@ -611,7 +613,7 @@ export class Engine {
     return this.mutate(async () => {
       const u = this.store.get('users', userId);
       if (!u || u.role !== 'SOURCING') throw notFound('Sourcing user not found');
-      await this.store.put('users', { ...u, active: Boolean(active) });
+      await this.store.put('users', { ...u, active: Boolean(active), ...(active ? {} : { session_v: (u.session_v || 0) + 1 }) }); // FR-46 AC3: switching off ends remembered logins for good
       await this.audit(actor, active ? 'STAFF_ENABLED' : 'STAFF_DISABLED', { title: `${u.email} ${active ? 'switched on' : 'switched off'}`, data: { user_id: u.id }, city: u.cities?.[0] });
       return { id: u.id, active: Boolean(active) };
     });

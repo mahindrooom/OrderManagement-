@@ -1,22 +1,21 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 
-// Session lives in sessionStorage: each browser tab signs in on its own (PRD FR-02),
-// which also lets an admin keep a supplier login open in a second tab for testing.
-const KEY = 'pluckk_session_v2';
+// FR-46 (D-011): the session is remembered on the device (localStorage) like any app; all tabs share it.
+export const KEY = 'pluckk_session_v2';
 export const session = {
   get() {
     try {
-      return JSON.parse(sessionStorage.getItem(KEY));
+      return JSON.parse(localStorage.getItem(KEY));
     } catch {
       return null;
     }
   },
   set(s) {
-    sessionStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, JSON.stringify(s));
   },
   clear() {
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
   },
 };
 

@@ -27,7 +27,7 @@ A shortfall (amber) can be reported at any hour: before 5:00 AM it re-opens to t
 IDs are for traceability to the BRD. Status reflects the current build in the repo.
 | ID | Module | Requirement | Status |
 | FR-01 | Auth | Email login; role derived from email (Admin allow-list, Sourcing by @pluckk.in / @pluckk.co.in, else Vendor) | Built |
-| FR-02 | Auth | Session is per browser tab (sessionStorage); a new tab opens the login page | Built |
+| FR-02 | Auth | Session is per browser tab (sessionStorage); a new tab opens the login page | Replaced by FR-46 (login remembered on the device) |
 | FR-03 | Auth | Verify identity with OTP or password before granting a role | Gap |
 | FR-04 | SKU Master | Admin maintains SKU code, name, category, unit, benchmark rate, mandi spec, active flag | Built |
 | FR-05 | Indent upload | Sourcing uploads CSV/JSON with sku_code, item_name, category, unit, required_qty, target_rate | Built |
@@ -226,3 +226,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-45 Sourcing edits their own city's settings (Traces: FR-37, FR-40; owner request 2026-12-17)
 - AC1: Sourcing changes the bidding cut-off, arrival time, delivery hub and product rules of their own city (Settings -> their city card); the change is logged for that city.
 - AC2: Another city's settings are refused (403) and not shown to them; renaming, adding or removing cities and the global settings (rate ceiling, rating weights, Round 2 auto-open) stay Admin-only.
+
+### FR-46 Installed app: back button and remembered login (Traces: FR-02, FR-35; owner request 2026-12-17; D-011)
+- AC1: In the app, Back returns to the previous screen (tab) instead of closing the app; Back on the first screen behaves as the phone normally does.
+- AC2: A login is remembered on the device: closing and reopening the app (or the browser) keeps the user signed in until they sign out.
+- AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); an Admin switch-off or supplier removal still ends it at once.
+- AC4: Signing out, or signing in as someone else, in one tab applies to every open tab of the app on that device.

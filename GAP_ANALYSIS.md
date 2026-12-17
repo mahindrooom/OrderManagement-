@@ -22,7 +22,7 @@ Reviewed: `Order_Management_With_Chat.zip` (server.js, db.js, React client, chat
 | 14 | ID collisions: `'v-' + last 4 digits of Date.now()`, `'log-' + Date.now()`. The seed data had duplicate user ids. | Data integrity | Random ids. Users are keyed by email. |
 | 15 | Rating update used `x || old`, so a 0 was ignored, and there was no 1–5 range check. | FR-13 | Validated 1–5. Admin only. Before/after values are audited. |
 | 16 | Round 2 accepted any applicant in any order. Suppliers could apply for SKUs outside their catalogue. | BR-07 | Only the head of the queue can be reviewed (server-enforced). Catalogue check. One pending application per supplier. Server ms timestamp plus a sequence number to break ties. |
-| 17 | The "Split view simulator" let a logged-in user switch to any supplier id. | BR-02 | Removed. Test the supplier side by logging in as a supplier in a second tab (sessions are per tab). |
+| 17 | The "Split view simulator" let a logged-in user switch to any supplier id. | BR-02 | Removed. Test the supplier side by logging in as a supplier in a private window (since FR-46 a login is shared by all tabs). |
 | 18 | PO CSV broke on commas and quotes in names. The "avg procured rate" fell back to the target when nothing was bought. | FR-23 | Proper CSV escaping, UTF-8 BOM for Excel, formula-injection guard. Separate per-supplier PO and SKU summary. Blank instead of a fake rate. |
 | 19 | The delivery hub and cut-off were hard-coded text in the UI. | FR-24 | Per indent (defaults in Settings). Shown on supplier orders and in the PO. |
 
@@ -31,7 +31,7 @@ Reviewed: `Order_Management_With_Chat.zip` (server.js, db.js, React client, chat
 | ID | Status | Notes |
 | --- | --- | --- |
 | FR-01 Role from email | Done | `ADMIN_EMAILS` env allow-list; `STAFF_DOMAINS` → Sourcing; onboarded suppliers → Vendor |
-| FR-02 Per-tab session | Done | sessionStorage |
+| FR-02 Per-tab session | Replaced by FR-46 | Login remembered on the device (localStorage) |
 | FR-03 OTP | **Done (was Gap)** | Needs `SMTP_URL` in production |
 | FR-04 SKU Master | Done | Admin add/edit/activate. Adding an unmatched SKU makes tonight's line live |
 | FR-05/06 Upload + matching | Done | Preview and validation added |

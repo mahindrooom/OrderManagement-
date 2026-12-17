@@ -208,7 +208,8 @@ test('FR-43 AC1-AC3: Admin adds a Sourcing person by email, sets their city, swi
   assert.equal((await call('GET', '/api/staff/board', token)).status, 401, 'AC2 current session stops');
   assert.equal(await login('outside.buyer@gmail.com'), undefined, 'AC2 sign-in refused');
   await engine.setStaffActive(ADMIN, id, true);
-  assert.equal((await call('GET', '/api/staff/board', token)).status, 200, 'AC2 switched back on');
+  assert.equal((await call('GET', '/api/staff/board', token)).status, 401, 'FR-46 AC3 old login stays ended');
+  assert.equal((await call('GET', '/api/staff/board', await login('outside.buyer@gmail.com'))).status, 200, 'AC2 switched back on: signs in again');
 });
 
 test('FR-44 AC1-AC3: Admin or own-city Sourcing removes a supplier; refused while they are in a live indent', async (t) => {

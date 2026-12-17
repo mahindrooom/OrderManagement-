@@ -190,18 +190,23 @@ export class Auth {
     };
     await this.store.put('users', user);
     await this.engine.audit(user, 'LOGIN', { title: `${role.toLowerCase()} login (${via}): ${email}` });
-    const token = jwt.sign({ sub: user.id }, this.secret, { expiresIn: `${this.cfg.sessionHours}h` });
-    return { token, user: publicUser(user) };
+    return { token: this.issue(user), user: publicUser(user) };
+  }
+
+  /** A session token; /auth/me re-issues it so a login stays while the app is used (FR-46 AC3). */
+  issue(user) {
+    return jwt.sign({ sub: user.id, v: user.session_v || 0 }, this.secret, { expiresIn: `${this.cfg.sessionHours}h` });
   }
 
   /** Resolve a bearer token to the current user; role is re-derived every time so allow-list edits apply immediately. */
   userFromToken(token) {
     if (!token) return null;
     try {
-      const { sub, purpose } = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
+      const { sub, purpose, v } = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
       if (purpose) return null; // an apply pass (FR-32) is never a session
       const user = this.store.get('users', sub);
       if (!user) return null;
+      if ((v || 0) !== (user.session_v || 0)) return null; // FR-46 AC3: logins from before a switch-off stay ended
       const role = this.roleOf(user.email);
       if (role !== 'VENDOR' && user.active === false) return null; // FR-43: switched off by Admin
       if (role === 'VENDOR') {

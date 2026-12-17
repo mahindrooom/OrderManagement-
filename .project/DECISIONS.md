@@ -70,3 +70,12 @@
 - Supersedes: D-009 "Sourcing picks their own cities, several allowed" and its rejected option "Admin assigning cities to Sourcing".
 - Affects: FR-37 AC2/AC3/AC5, FR-38 AC2, FR-40, FR-41, FR-42, BR-02
 - Amended 2026-12-14 by owner: the audit log is limited to the staff member's city, and suppliers also set their city once (FR-42).
+
+## D-011 Login remembered on the device; 30-day renewing session - 2026-12-17 - Accepted
+- Context: owner: the installed app logs out every time it is closed (session was per tab, FR-02) and Back closes the app.
+- Decision: keep the session in localStorage (shared by the device's tabs); session lifetime 30 days (SESSION_HOURS default 720), renewed on each app open via /auth/me. Screens (tabs) are browser history entries so Back moves between them.
+- A login lasts 30 days from the last app open, so a phone in regular use stays signed in. Lost phone: Admin/Sourcing switch the user off, which ends every remembered login for good (re-enabling needs a fresh sign-in).
+- Rejected: tokens that never expire even when unused.
+- Open (owner): a server-side "sign out all my devices"; Admin logins cannot be switched off (they come from ADMIN_EMAILS).
+- Trade-off: an Admin can no longer stay signed in as staff in one tab and as a supplier in another on the same browser; use a private window or a second browser.
+- Supersedes: FR-02. Affects: FR-46

@@ -33,7 +33,7 @@ export const config = {
 
   // Auth
   jwtSecret: process.env.JWT_SECRET || '', // generated + persisted on first boot when empty
-  sessionHours: Number(process.env.SESSION_HOURS || 14),
+  sessionHours: Number(process.env.SESSION_HOURS || 720), // FR-46 (D-011): 30 days, renewed on each app open
   otpTtlMinutes: 10,
   otpMaxAttempts: 5,
   otpResendSeconds: 30,

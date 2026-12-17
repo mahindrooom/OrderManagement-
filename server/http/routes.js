@@ -70,7 +70,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/auth/demo', wrap((req) => auth.loginDemo(req.body?.email)));
   r.post('/auth/google', ipLimit, wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
-  r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user) })));
+  r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user), token: auth.issue(req.user) }))); // FR-46 AC3: renewed on each app open
   r.put('/me/cities', anyone, wrap((req) => engine.setMyCities(req.user, req.body?.cities))); // FR-37
 
   // client_ip + forwarded_hops let the deployer check TRUST_PROXY: client_ip must be the caller's own public IP (FR-30).

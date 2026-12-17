@@ -24,7 +24,7 @@ Local mode needs no setup: data goes to `data/db.json`, login codes are shown on
 | Sourcing | anything@pluckk.in |
 | Supplier | ramesh.traders@example.com, suresh.agro@example.com, patil.apmc@example.com, kisan.fruits@example.com |
 
-Each browser tab has its own session, so you can keep Admin in one tab and a supplier in another.
+A login is remembered on the device and shared by its tabs (FR-46); to be Admin and a supplier at once, use a private window or a second browser.
 A sample indent is in `samples/sample-indent.csv` (it includes one SKU that is not in the master,
 to show the "Pending master approval" flow).
 
