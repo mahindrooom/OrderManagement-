@@ -11,7 +11,7 @@
 - Fill rate at cut-off and final fill rate at or above the WhatsApp-era baseline (T-037) by the end of week 2.
 
 ## Status
-- Last test run: 2026-12-18, CI steps in a clean copy (`npm ci`, `npm test`, client build) -> 65 tests, 65 pass, 0 fail, MongoDB variant included. First GitHub Actions run pending the push (T-021).
+- Last test run: 2026-12-18, GitHub Actions on 3169e20 -> all steps green (npm test 65/65 incl. MongoDB, client build). CI runs on every push (T-021).
 - Trace gaps: FR-35 and FR-39 have no test named after them (.project/qa/trace.md).
 - Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas, demo logins on).
 - Tracker page: https://claude.ai/artifact/NCVLk1RD1XWU1iVqA5ku7r (artifact slug abaa8f07-365a-499d-a1d4-453f4aba9775; after `roadmap.py`, republish `.project/roadmap/index.html` to it)
