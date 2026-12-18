@@ -22,4 +22,21 @@
 | T-016 | Login: Already a supplier / New vendor | FR-39 | claude | done |
 | T-019 | Installed app: Back moves between screens; login remembered 30 days | FR-46, D-011 | claude | review |
 | T-020 | Round 2 finished when filled; close for good | FR-50 | claude | review |
-| T-010 | WMS API: onboard finance-approved vendors automatically (blocked: need API details) | FR-34, D-008 | - | todo |
+| T-010 | Dropped (D-012): WMS API onboarding, replaced by the email intake T-015 | FR-34, D-008 | - | done |
+| T-021 | CI: tests on every push; Render deploys only green commits | D-012, all FR | claude | review |
+| T-022 | Browser test of a full night (Playwright, phone + desktop) | FR-05..FR-17, FR-23 | - | todo |
+| T-023 | Trace gate in CI; tests for FR-35 and FR-39 | D-012, FR-35, FR-39 | - | todo |
+| T-024 | QA sign-off of T-004, T-013, T-019, T-020 | D-012 | - | todo |
+| T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | todo |
+| T-026 | Change Atlas password + JWT_SECRET; empty DEMO_LOGINS | FR-31, D-006, NFR Security | Om | todo |
+| T-027 | Always-on host, uptime alert, backups restorable (Q-1) | NFR Availability, NFR Persistence, D-003 | - | todo |
+| T-028 | City settings: names, hubs, real cut-offs (Q-2, Q-3) | FR-24, FR-37, FR-45 | - | todo |
+| T-029 | Z1: Zoho form webhook creates the pending application (Q-6) | FR-34, D-008 | - | todo |
+| T-030 | B4: bulk SKU master update by CSV | FR-04, FR-25 | - | todo |
+| T-031 | Load and timing test (2x suppliers, cut-off on time, restart) | NFR Latency, NFR Time, NFR Persistence | - | todo |
+| T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | - | todo |
+| T-033 | Real-phone alert check (1 Android, 1 iPhone) | FR-35, FR-36 | Om | todo |
+| T-034 | Every launch supplier signed in once + test alert | FR-29, FR-36, FR-37 | Om | todo |
+| T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | - | todo |
+| T-036 | Go-live night and week-1 daily review | D-012 | Om | todo |
+| T-037 | Baseline fill rate + late drop-outs from WhatsApp ordering | D-012, BRD metrics | Om | todo |

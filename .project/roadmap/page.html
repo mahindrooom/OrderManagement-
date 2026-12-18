@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procurement go-live tracker</title>
+<meta name="claude:search" content="A launch tracker for a procurement web app: milestones from test safety net to go-live night, each with its work items, status, owner and the test that proves it. It also lists open owner decisions, test gates, risks and the decision log. It looks like a project board on an ice-blue ground, like a roadmap or release checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#fff,#0c3242);--line:light-dark(#b7d7e2,#1f4c5e);--soft:light-dark(#4a6470,#9cc0cc);--hot:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:16px}
+h3{font-size:19px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--ink);color:var(--bg)}
+.top p{color:inherit;opacity:.85;max-width:70ch;margin:12px 0 0}
+.top code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin-top:28px;border-top:1px solid color-mix(in srgb,var(--bg) 30%,transparent)}
+.figs div{padding:14px 12px 0 0}
+.figs b{display:block;font:600 clamp(30px,4vw,44px)/1 "Space Grotesk",sans-serif}
+.figs b.hot{color:var(--hot)}
+.figs span{font-size:14px;opacity:.85}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:500;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:var(--card);outline:2px solid var(--hot)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
+.ms{background:var(--card);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ms header small{display:block;color:var(--soft);font-size:14px;margin-top:4px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--hot)}
+.gate{font-size:14px;color:var(--soft);margin:0}
+.it{border-top:1px solid var(--line);padding-top:10px}
+.it p{margin:4px 0 0;font-size:15px}
+.it .meta{font-size:13px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.id{font:600 14px "Space Grotesk",sans-serif}
+.chip{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1.5px solid var(--ink);white-space:nowrap}
+.chip.done{background:var(--ink);color:var(--bg)}
+.chip.review,.chip.open{border-color:var(--hot);color:var(--hot)}
+.chip.doing,.chip.blocked{background:var(--hot);border-color:var(--hot);color:#fff}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+ol.gates{margin:0;padding-left:22px}
+ol.gates li{margin-bottom:8px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line);font-size:15px}
+th{font-weight:600;font-size:14px;color:var(--soft)}
+.wait li{margin-bottom:10px}
+ul{padding-left:20px;margin:0}
+code{font-size:.92em;background:var(--line);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:inherit}
+.foot{font-size:14px;color:var(--soft)}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band top"><div class="wrap">
+<h1 id="title">Go-live tracker</h1>
+<p id="lede">No pilot: the full product launches once every gate below is green. Built from the repository's <code>.project/ROADMAP.md</code>, <code>TASKS.md</code> and <code>DECISIONS.md</code>.</p>
+<div class="figs" id="figs"></div>
+</div></section>
+<nav class="scroll" aria-label="Sections"><a href="#board">Board</a><a href="#you">Waiting on you</a><a href="#gates">Test gates</a><a href="#questions">Owner decisions</a><a href="#risks">Risks</a><a href="#log">Decision log</a><a href="#goal">Goal</a></nav>
+<section class="band" id="board"><div class="wrap"><h2>Milestones and work items</h2><div class="board" id="ms"></div></div></section>
+<section class="band" id="you"><div class="wrap two">
+<div><h2>Waiting on you</h2><ul class="wait" id="wait"></ul></div>
+<div id="gates"><h2>Test gates: every task, before done</h2><ol class="gates" id="gl"></ol></div>
+</div></section>
+<section class="band" id="questions"><div class="wrap"><h2>Owner decisions</h2><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Decision needed</th><th>Today</th><th>Blocks</th><th>Status</th></tr></thead><tbody id="qs"></tbody></table></div></div></section>
+<section class="band" id="risks"><div class="wrap"><h2>Risks of launching without a pilot</h2><div class="scroll"><table class="stack"><thead><tr><th>Risk</th><th>Mitigation</th></tr></thead><tbody id="rk"></tbody></table></div></div></section>
+<section class="band" id="log"><div class="wrap"><h2>Decision log</h2><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Decision</th><th>Date</th><th>Status</th></tr></thead><tbody id="dl"></tbody></table></div></div></section>
+<section class="band" id="goal"><div class="wrap two">
+<div><h2>Goal</h2><ul id="gm"></ul></div>
+<div><h2>Where it stands</h2><ul id="st"></ul><h3 style="margin-top:24px">After launch</h3><ul id="lt"></ul></div>
+</div></section>
+<section class="band"><div class="wrap foot" id="foot"></div></section>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/(https:\/\/[^\s<]+)/g,'<a href="$1">$1</a>');
+const label={done:'Done',review:'In review',doing:'In progress',blocked:'Blocked',todo:'To do',open:'Open'};
+const chip=s=>`<span class="chip ${esc(s)}">${esc(label[s]||s)}</span>`;
+const $=id=>document.getElementById(id);
+const work=D.work.filter(w=>w.M!=='-');
+const done=work.filter(w=>w.Status==='done').length;
+const openQ=D.questions.filter(q=>q.Status==='open');
+const mine=work.filter(w=>w.Owner==='Om'&&w.Status!=='done');
+const live=D.milestones.at(-1);
+const mon=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const m=/(\d+) (\w{3}) (\d{4})/.exec(live.Target||'');
+const goDay=m?new Date(+m[3],mon.indexOf(m[2].toLowerCase()),+m[1]):null;
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const days=goDay?Math.round((goDay-today)/864e5):null;
+$('title').textContent=`${done} of ${work.length} launch items done; go-live ${live.Target}`;
+$('figs').innerHTML=[
+ [`${done}/${work.length}`,'work items done'],
+ [days==null?'?':days<0?'live':days,days<0?'go-live passed':'days to go-live'],
+ [openQ.length,'owner decisions open',openQ.length>0],
+ [mine.length,'tasks on you',mine.length>0],
+ [D.decisions.length,'decisions logged']
+].map(([n,t,h])=>`<div><b class="${h?'hot':''}">${esc(n)}</b><span>${esc(t)}</span></div>`).join('');
+$('ms').innerHTML=D.milestones.map(ms=>{
+ const its=work.filter(w=>w.M===ms.ID),d=its.filter(w=>w.Status==='done').length,pc=its.length?Math.round(d/its.length*100):0;
+ return `<article class="ms"><header><h3>${esc(ms.ID)} ${esc(ms.Milestone)}</h3><small>Target ${esc(ms.Target)} · ${d} of ${its.length} done</small></header>
+ <div class="bar" role="img" aria-label="${pc}% done"><i style="width:${pc}%"></i></div><p class="gate">Exit gate: ${md(ms['Exit gate'])}</p>
+ ${its.map(w=>`<div class="it"><div class="row"><span class="id">${esc(w.Task)}</span>${chip(w.Status)}<span class="meta">${w.Owner&&w.Owner!=='-'?'Owner '+esc(w.Owner):'Unclaimed'}</span></div>
+ <p>${md(w.Item)}</p><p class="meta">Proven by: ${md(w['Proven by'])}${w['Waiting on']&&w['Waiting on']!=='-'?' · Waiting on '+esc(w['Waiting on']):''}</p></div>`).join('')}</article>`}).join('');
+$('wait').innerHTML=[...openQ.map(q=>`<li><span class="id">${esc(q.Q)}</span> ${md(q['Decision needed'])}${q.Blocks&&q.Blocks!=='-'?` <span class="meta">(blocks ${esc(q.Blocks)})</span>`:''}</li>`),
+ ...mine.map(w=>`<li><span class="id">${esc(w.Task)}</span> ${md(w.Item)} ${chip(w.Status)}</li>`)].join('')||'<li>Nothing is waiting on you.</li>';
+$('gl').innerHTML=D.gates.map(g=>`<li>${md(g)}</li>`).join('');
+$('qs').innerHTML=D.questions.map(q=>`<tr><td class="id">${esc(q.Q)}</td><td>${md(q['Decision needed'])}</td><td>${md(q.Today)}</td><td>${esc(q.Blocks)}</td><td>${q.Status==='open'?chip('open'):md(q.Status)}</td></tr>`).join('');
+$('rk').innerHTML=D.risks.map(r=>`<tr><td>${md(r.Risk)}</td><td>${md(r.Mitigation)}</td></tr>`).join('');
+$('dl').innerHTML=[...D.decisions].reverse().map(d=>`<tr><td class="id">${esc(d.id)}</td><td>${esc(d.title)}</td><td>${esc(d.date)}</td><td>${esc(d.status)}</td></tr>`).join('');
+$('gm').innerHTML=D.goal.map(g=>`<li>${md(g)}</li>`).join('');
+$('st').innerHTML=D.status.map(g=>`<li>${md(g)}</li>`).join('');
+$('lt').innerHTML=D.later.map(g=>`<li>${md(g)}</li>`).join('');
+$('foot').textContent=`Snapshot built from commit ${D.commit} by .project/bin/roadmap.py. The repository is the source of truth; this page is rebuilt after each change, never edited by hand.`;
+}
+</script>
+</body>
+</html>

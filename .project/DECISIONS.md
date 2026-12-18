@@ -79,3 +79,10 @@
 - Open (owner): a server-side "sign out all my devices"; Admin logins cannot be switched off (they come from ADMIN_EMAILS).
 - Trade-off: an Admin can no longer stay signed in as staff in one tab and as a supplier in another on the same browser; use a private window or a second browser.
 - Supersedes: FR-02. Affects: FR-46
+
+## D-012 No pilot: launch the full product, gated by automated tests - 2026-12-18 - Accepted
+- Context: owner 2026-12-18: no in-person QA or pilot; go live with the full and final version; test everything while building; one source of truth in the repo.
+- Decision: launch plan, milestones M0-M4, owner decisions Q-1..Q-8 and risks live in `.project/ROADMAP.md`; task status stays in TASKS.md. Every task passes the ROADMAP test gates (FR tests, CI green, browser night test, trace gate, spec-qa) before done. The tracker page is built from these files by `.project/bin/roadmap.py`, never edited by hand.
+- Kept despite no pilot: a 15-min real-phone alert check by staff (T-033) and every supplier signing in once before launch (T-034); automated tests cannot prove either.
+- T-010 (WMS API) dropped: D-008 2026-12-15 moved supplier intake to the WMS emails (T-015).
+- Supersedes: PRD "Rollout" pilot steps. Affects: CONTEXT milestone, T-010, T-021..T-037

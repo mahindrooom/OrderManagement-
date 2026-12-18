@@ -4,7 +4,7 @@
 ## What & why
 - Product: Pluckk nightly mandi procurement - suppliers quote on the night indent, lowest rate awarded at each line's cut-off, shortfalls re-sourced via Round 2.
 - Users: Pluckk Admin + Sourcing (staff console), mandi suppliers (mobile web app).
-- Current milestone: Mumbai pilot ~21 Dec 2026; plan doc https://claude.ai/artifact/SqyvQYKAExyRT2LQDEGUGp
+- Current milestone: full launch, no pilot (D-012), target 6 Jan 2027. Plan + milestones: `.project/ROADMAP.md`; tracker page built by `python .project/bin/roadmap.py`. Older pilot plan doc (superseded): https://claude.ai/artifact/SqyvQYKAExyRT2LQDEGUGp
 
 ## Stack
 - Node 24, Express 5, Socket.io 4, web-push; React 19 + Vite 8 + Tailwind 4 (client/).
@@ -24,6 +24,7 @@
 - Deploy: Render Blueprint `render.yaml` (main branch); TRUST_PROXY must match proxy hops (check /api/health client_ip)
 - Run: `npm start` (reads .env)
 - Test: `npm test` (set SKIP_MONGO_TEST=1 to skip the MongoDB variant)
+- CI: `.github/workflows/test.yml` runs npm test + client build on every push/PR; Render deploys main only when it passes (T-021)
 
 ## Constraints & conventions
 - Run exactly one server instance (in-memory queue and login rate limit; see README).

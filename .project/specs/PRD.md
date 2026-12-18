@@ -83,6 +83,7 @@ Success metrics (baselines to be pulled from current procurement data before pil
 | Procured rate vs target | Avg procured rate ÷ target rate, weighted by qty | Open question |
 | Vendor participation | Vendors quoting ÷ vendors with a matching catalogue | Open question |
 Rollout
+- Superseded 2026-12-18 by D-012: no pilot; full launch per `.project/ROADMAP.md`. Steps below kept for history.
 - Pre-pilot hardening: OTP login, MongoDB Atlas, always-on hosting, server-side role checks.
 - Pilot: one city/DC, a small set of high-volume SKUs and the vendors who already supply them; run in parallel with WhatsApp.
 - Review after two weeks of pilot against the metrics above.
