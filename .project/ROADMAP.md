@@ -28,7 +28,7 @@
 ## Work items
 | Task | M | Item | Proven by | Waiting on |
 |---|---|---|---|---|
-| T-021 | M0 | CI: GitHub Actions runs `npm test` (with the MongoDB variant) on every push and PR; Render auto-deploys only after checks pass | A deliberately failing test on a branch shows red and does not deploy | - |
+| T-021 | M0 | CI: GitHub Actions runs `npm test` (with the MongoDB variant) on every push and PR; Render auto-deploys only after checks pass | A deliberately failing test pushed to main shows red and Render does not deploy it (then reverted) | - |
 | T-022 | M0 | Browser test of a full night (Playwright, phone and desktop): upload indent, supplier quotes, cut-off award, release, Round 2 accept, PO CSV | Runs in CI, green | T-021 |
 | T-023 | M0 | Trace gate: CI fails if a Built FR has no test named after it; add tests for FR-35 and FR-39 | Trace report shows zero gaps | T-021 |
 | T-024 | M0 | QA sign-off of T-004, T-013, T-019, T-020 (spec-qa-auditor) | Auditor report: no FAIL, no blocking drift | - |

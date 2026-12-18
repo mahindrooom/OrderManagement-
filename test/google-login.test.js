@@ -156,6 +156,7 @@ test('FR-03: a Google key rotated in after the cache was filled is fetched once 
 });
 
 test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared phone follows the current login', async (t) => {
+  pushed.length = 0; // pushes from earlier tests in this file don't count
   const { base } = await boot(t, { demoLogins: ['om.mahindroo@pluckk.co.in', 'om.mahindroo16@gmail.com'], sourcingEmails: ['om.mahindroo16@gmail.com'] });
   const login = async (email) => (await (await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })).json()).token;
   const post = async (url, token, body) => {
