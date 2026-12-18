@@ -11,11 +11,11 @@ import { buildRouter } from './http/routes.js';
 import { attachRealtime } from './realtime.js';
 import { seed } from './seed.js';
 
-export async function createApp(cfg, { clock, log = console, fetchJwks } = {}) {
+export async function createApp(cfg, { clock, log = console, fetchJwks, sendPush } = {}) {
   const store = await createStore(cfg);
   await seed(store, { demo: cfg.demoMode });
 
-  const notifier = new Notifier({ store, cfg, log });
+  const notifier = new Notifier({ store, cfg, log, ...(sendPush ? { sendPush } : {}) });
   const engine = new Engine({ store, notifier, clock, log });
   const mailer = new Mailer(cfg);
   const hasMail = await mailer.init();

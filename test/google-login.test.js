@@ -10,6 +10,10 @@ import { config } from '../server/config.js';
 import { createApp } from '../server/app.js';
 
 const quietLog = { info() {}, warn() {}, error: console.error, log() {} };
+// Stands in for the browser push service: tests never send to a real one (a real one answered "unknown phone"
+// and deleted the subscription mid-test on fast CI networks). Records each push's endpoint.
+const pushed = [];
+const sendPush = async (sub) => { pushed.push(sub.endpoint); return { statusCode: 201 }; };
 const CLIENT_ID = 'test-client.apps.googleusercontent.com';
 const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const impostor = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -25,7 +29,7 @@ const idToken = (claims = {}, { key = google.privateKey, kid = 'k1' } = {}) =>
 async function boot(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
   const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, otpIpLimit: 1000, ...extra };
-  const ctx = await createApp(cfg, { log: quietLog, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }) });
+  const ctx = await createApp(cfg, { log: quietLog, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }), sendPush: (sub, ...rest) => sendPush(sub, ...rest) });
   t.after(() => ctx.close().catch(() => {}));
   await new Promise((r) => ctx.server.listen(0, r));
   const base = `http://127.0.0.1:${ctx.server.address().port}/api`;
@@ -170,6 +174,7 @@ test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared ph
   await post('/push/subscribe', sourcing, { subscription }); // same phone, next login re-links it
   assert.equal((await post('/push/test', admin)).status, 409, 'AC2 old login no longer gets this phone');
   assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1 }, 'AC2 current login does');
+  assert.deepEqual(pushed, [subscription.endpoint, subscription.endpoint], 'both test alerts went to the registered phone');
 });
 
 

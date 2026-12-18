@@ -8,10 +8,11 @@ import crypto from 'node:crypto';
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'];
 
 export class Notifier {
-  constructor({ store, cfg, log = console }) {
+  constructor({ store, cfg, log = console, sendPush = webpush.sendNotification }) {
     this.store = store;
     this.cfg = cfg;
     this.log = log;
+    this.sendPush = sendPush; // tests pass a stub so no alert goes to a real push service
     this.io = null;
     this.publicKey = '';
   }
@@ -100,7 +101,7 @@ export class Notifier {
     // Fire-and-forget: never block a business action on a phone being reachable.
     // FR-36: every alert here is time-critical (night bidding), so ask for immediate delivery (Android Doze).
     for (const sub of subs) {
-      webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' }).catch((err) => {
+      this.sendPush({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' }).catch((err) => {
         if (err.statusCode === 404 || err.statusCode === 410) this.store.remove('subscriptions', sub.id).catch(() => {});
         else this.log.warn('[push] send failed', err.statusCode || err.message);
       });
