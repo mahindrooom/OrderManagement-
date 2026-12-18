@@ -13,7 +13,7 @@ services:
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass # T-021: deploy only when the GitHub Actions tests pass (.github/workflows/test.yml)
     envVars:
       - key: NODE_ENV
         value: production

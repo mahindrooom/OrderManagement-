@@ -1,0 +1,22 @@
+# T-021 (D-012): every push and pull request runs the full test suite and the production client build.
+# Render deploys main only when these checks pass (render.yaml autoDeployTrigger: checksPass).
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci
+      - run: npm test # includes the MongoDB variant (in-memory MongoDB, no secrets)
+      - run: npm --prefix client ci && npm --prefix client run build
