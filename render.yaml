@@ -1,4 +1,4 @@
-# Render Blueprint: one always-on Node web service (field names from render.com/docs/blueprint-spec, checked 2026-12-07).
+# Render Blueprint: one Node web service (field names from render.com/docs/blueprint-spec, checked 2026-12-07).
 # Secrets marked `sync: false` are typed into the Render dashboard when the Blueprint is created; they never live in git.
 services:
   - type: web
@@ -8,7 +8,7 @@ services:
     branch: main
     region: singapore # closest region to India in Render's list
     # Free for team testing only (D-003): it sleeps when idle, so the 05:00 award and alerts run late.
-    # Before the supplier pilot change to 0.5c-512mb (first paid, always-on plan in Render's table).
+    # Before go-live change to 0.5c-512mb (first paid, always-on plan in Render's table): owner decision Q-1, task T-027.
     plan: free
     buildCommand: npm run build
     startCommand: npm start

@@ -32,7 +32,7 @@
 | T-022 | M0 | Browser test of a full night (Playwright, phone and desktop): upload indent, supplier quotes, cut-off award, release, Round 2 accept, PO CSV | Runs in CI, green | T-021 |
 | T-023 | M0 | Trace gate: CI fails if a Built FR has no test named after it; add tests for FR-35 and FR-39 | Trace report shows zero gaps | T-021 |
 | T-024 | M0 | QA sign-off of T-004, T-013, T-019, T-020 (spec-qa-auditor) | Auditor report: no FAIL, no blocking drift | - |
-| T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID in Render | Staff and a test supplier sign in on the live URL | Om |
+| T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | Om |
 | T-026 | M1 | Change the exposed Atlas password and JWT_SECRET; empty DEMO_LOGINS | Live login page shows no demo buttons; an old token is refused | Om |
 | T-027 | M1 | Always-on hosting, uptime alert on /api/health, Atlas backup or nightly export (B5) | One backup restored into a scratch database | Q-1 |
 | T-028 | M1 | City settings: "Mumbai" name, delivery hubs, real cut-off times per product group | Live Settings match Q-3; timing tests green | Q-2, Q-3 |
@@ -42,9 +42,10 @@
 | T-030 | M2 | B4: bulk SKU master update by CSV (category, benchmark rate) | FR tests for import, validation and audit | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
 | T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | - |
-| T-033 | M3 | Real-phone check: one Android, one iPhone, installed app, locked phone, test alert | Both phones show the alert (15 min, staff only) | T-025 |
+| T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | T-025 |
 | T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | T-025, Q-2 |
 | T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with the night owners | Q-4 |
+| T-038 | M3 | Close the test gaps the QA audits found (city refusals for Round 2 close/review, apply, upload, indent detail; cut-off, Round 2 and push alerts by city; FR-38 AC1/AC3; FR-46 sign-in as someone else); fix: a Sourcing user whose city was removed is asked to pick again | Each gap has a named test; trace gate green | - |
 | T-037 | M3 | Baseline: fill rate and late drop-outs from the last 2 weeks of WhatsApp ordering | Numbers recorded in this file under Goal | Om |
 | T-036 | M4 | Go-live night: first indent through the app; WhatsApp only as fallback in week 1; daily KPI and audit review | Night-1 indent awarded and PO exported | M3 gate |
 | T-010 | - | Dropped: WMS API onboarding, replaced by the email intake (T-015) | - | - |
@@ -60,6 +61,9 @@
 | Q-6 | Zoho form field list or one test submission | Vendor ticks "I have submitted" | M2 | open |
 | Q-7 | Rate ceiling, release penalty, Round 2 auto-accept, max share per supplier | Flag only; record only; manual accept; none (launch with these unless decided) | - | open |
 | Q-8 | Target rates in the nightly file | None; "Cost vs target" stays blank | - | open |
+| Q-9 | Signing out ends that login on every device (also on a shared shop phone + desktop); keep that? | Every sign-out ends it everywhere (FR-46 AC3) | - | open |
+| Q-10 | After Round 2 is "closed for good", should Admin re-opening bidding undo it? | Stays closed for good until the next indent | - | open |
+| Q-11 | PRD FR-12 says Admin/Sourcing re-open bidding; app allows Admin only. Correct the PRD to Admin only? | Admin only (tested) | - | open |
 
 ## Test gates
 1. The requirement exists first: an FR-## with numbered ACs in `.project/specs/PRD.md`.

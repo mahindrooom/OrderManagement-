@@ -88,7 +88,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
 });
 
 // Runs after the Mumbai night (same server and clock: 05:01 IST, 1 Dec), so this Pune indent closes at 05:00 on 2 Dec.
-test('FR-50 AC1: Round 2 shows Complete once every gap is filled', async ({ browser }) => {
+test('FR-50 AC1/AC2/AC3: Round 2 shows Complete once every gap is filled; then closed for good with confirm, time and who', async ({ browser }) => {
   const desk = await signIn(browser, PUNE_SOURCING);
   await desk.getByRole('radio', { name: 'Pune' }).check();
   await desk.getByRole('button', { name: 'Save cities' }).click();
@@ -114,4 +114,12 @@ test('FR-50 AC1: Round 2 shows Complete once every gap is filled', async ({ brow
   await r2.getByRole('button', { name: 'Apply now' }).click();
   await desk.getByRole('button', { name: 'Accept' }).click();
   await expect(desk.getByText('Complete', { exact: true }), 'FR-50 AC1 every gap filled: Round 2 complete').toBeVisible();
+
+  let asked = '';
+  desk.once('dialog', (d) => ((asked = d.message()), d.accept()));
+  await desk.getByRole('button', { name: 'Close Round 2 for good' }).click();
+  expect(asked, 'FR-50 AC2 closing for good asks for confirmation').toMatch(/^Close Round 2 for good for this indent\?/);
+  await expect(desk.getByText('Closed for good', { exact: true })).toBeVisible();
+  await expect(desk.getByText(/Round 2 was closed for this indent at \d{2}:\d{2} (am|pm) by pune\.desk@pluckk\.in/), 'FR-50 AC3 shows when and by whom').toBeVisible();
+  await expect(desk.getByRole('button', { name: /Open Round 2|Close Round 2 for good/ }), 'FR-50 AC3 Open buttons hidden').toHaveCount(0);
 });

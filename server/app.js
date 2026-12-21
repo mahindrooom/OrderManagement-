@@ -27,11 +27,11 @@ export async function createApp(cfg, { clock, log = console, fetchJwks, sendPush
   if (cfg.isProd && !cfg.mongoUri) log.warn('[boot] Production without MONGODB_URI: data will be lost when the host restarts its disk.');
   if (cfg.isProd && cfg.otpDevEcho) log.warn('[boot] OTP_DEV_ECHO is on in production — login codes are returned to the browser. Turn it off.');
   if (cfg.demoLogins.length) log.warn(`[boot] Demo logins are ON with no passcode: anyone with the link can enter as ${cfg.demoLogins.join(', ')}. Empty DEMO_LOGINS to turn off.`);
-  if (!hasMail) log.info(`[boot] SMTP not configured. ${cfg.otpDevEcho ? 'Login codes are shown on screen (dev mode).' : 'Logins will fail until SMTP_URL is set.'}`);
+  if (!hasMail) log.info(`[boot] SMTP not configured. ${cfg.otpDevEcho ? 'Login codes are shown on screen (dev mode).' : 'Email-code login is off; sign-in is Google (D-004).'}`);
 
   const app = express();
   app.disable('x-powered-by');
-  // Trust X-Forwarded-For only behind a proxy that rewrites it (e.g. TRUST_PROXY=1 on Render);
+  // Trust X-Forwarded-For only behind a proxy that rewrites it (Render measured 3 hops, see render.yaml);
   // otherwise a client could fake its IP and bypass the login-code limit (FR-30).
   app.set('trust proxy', cfg.trustProxy);
   app.use(express.json({ limit: '1mb' }));

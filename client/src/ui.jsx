@@ -352,7 +352,7 @@ export function CityBar({ board, onCity, canPick, single, hint = 'You can change
   const chosen = picked || (board.needs_cities ? [] : board.my_cities.map((c) => c.name));
   const toggle = (c) => setPicked(single ? [c] : chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]); // FR-38: suppliers pick one
   const save = async () => {
-    // Reload so the live connection re-joins the alert rooms of the new cities.
+    // Reload so the board and live connection pick up the new city (alerts are routed per connection at send time).
     if (await run('cities', () => api('/me/cities', { method: 'PUT', body: { cities: chosen } }), 'Cities saved')) location.reload();
   };
   return (

@@ -133,7 +133,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-30 Login-code rate limit (Traces: BR-01, FR-03)
 - Login-code requests and verifications are limited per client IP address, in addition to the per-email throttle.
 - AC1: The 11th request from one IP within 10 minutes is refused with HTTP 429.
-- Deploy: TRUST_PROXY must equal the number of proxies in front of the app (Render = 1; direct = 0), else the IP is wrong or spoofable.
+- Deploy: TRUST_PROXY must equal the number of proxies in front of the app (Render = 3, measured 2026-12-07 and re-checked 2026-12-21 in T-004 QA; direct = 0), else the IP is wrong or spoofable.
 
 ### FR-03 (revised 2026-12-07, D-004) Sign in with Google
 - The user signs in with Google; the app trusts only a Google ID token it has verified itself, then derives the role from the verified email exactly as before (FR-01).
