@@ -42,8 +42,8 @@
 
 ### DS-007 City scope for staff (one city per Sourcing user)
 - Implements: FR-37, FR-40, FR-42, FR-45, FR-49
-- Decisions: D-009, D-010
-- `engine.userCities(user)`: ADMIN = every city; SOURCING = only the first city in `users.cities` (older multi-city picks included), none if empty; VENDOR = their one city, all if none. `canManageCity`, `canManageVendorCity` (supplier with no city: Admin and any staff; only Admin may clear a city), `_checkVendorCity`.
+- Decisions: D-009, D-010, D-013
+- `engine.userCities(user)`: ADMIN = every city; SOURCING = only the first city in `users.cities` (older multi-city picks included), none if empty; VENDOR = their one city, all if none. A picked city no longer in Settings yields no city: `needs_cities` true and `setMyCities` allows one re-pick (D-013, FR-40 AC5). `canManageCity`, `canManageVendorCity` (supplier with no city: Admin and any staff; only Admin may clear a city), `_checkVendorCity`.
 - Audit entries carry `city_key` (lower-case; `'*'` = every city, e.g. settings; null = Admin only). GET /api/staff/audit filters by the reader's cities plus `'*'` (JSON and Mongo `$in`). LOGIN entries carry the user's city.
 - `publicSettings(s, cities)` sends non-Admin staff only their own cities' settings (board and GET /api/admin/settings). PUT /api/staff/cities/:name (`engine.updateCity`) edits times, hub and product rules of one own city; name, list and global settings stay PUT /api/admin/settings (Admin).
 - Staff alerts take a city (`notifier.staff(msg, city)`); new supplier applications go to the applicant's city.

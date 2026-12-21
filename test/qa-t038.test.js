@@ -149,3 +149,16 @@ test('FR-40 AC5: a Sourcing user whose city was removed is asked to pick again, 
   assert.equal((await call('GET', '/api/staff/board', tok.pb)).json.city, 'Mumbai');
   assert.equal((await call('PUT', '/api/me/cities', tok.pb, { cities: ['Mumbai'] })).status, 403, 'FR-40 AC1 after that only Admin changes it');
 });
+
+test('FR-40 AC5: also for a supplier, and for an older two-city Sourcing record whose first city was removed', async (t) => {
+  const { engine, call, tok } = await boot(t);
+  const u = engine.store.find('users', (x) => x.email === MB);
+  await engine.store.put('users', { ...u, cities: ['Pune', 'Mumbai'] }); // older multi-city pick; Sourcing works in the first
+  await engine.updateSettings(ADMIN, { cities: [CITIES[0]] }); // Pune removed
+  assert.equal((await call('GET', '/api/staff/board', tok.mb)).json.needs_cities, true, 'FR-40 AC5 two-city record asked to pick again');
+  assert.equal((await call('PUT', '/api/me/cities', tok.mb, { cities: ['Mumbai'] })).status, 200);
+  assert.equal((await call('GET', '/api/vendor/board', tok.ps)).json.needs_cities, true, 'FR-40 AC5 supplier whose city was removed is asked to pick');
+  assert.equal((await call('PUT', '/api/me/cities', tok.ps, { cities: ['Mumbai'] })).status, 200);
+  assert.equal((await call('PUT', '/api/me/cities', tok.ps, { cities: ['Mumbai'] })).status, 403, 'FR-42 AC2 then set once again');
+  assert.equal((await call('GET', '/api/vendor/board', tok.ms)).json.needs_cities, false, 'a supplier whose city still exists is not asked');
+});

@@ -86,3 +86,9 @@
 - Kept despite no pilot: a 15-min real-phone alert check by staff (T-033) and every supplier signing in once before launch (T-034); automated tests cannot prove either.
 - T-010 (WMS API) dropped: D-008 2026-12-15 moved supplier intake to the WMS emails (T-015).
 - Supersedes: PRD "Rollout" pilot steps. Affects: CONTEXT milestone, T-010, T-021..T-037
+
+## D-013 A city removed from Settings counts as no city - 2026-12-21 - Accepted
+- Context: T-013 re-audit: when Admin removed a city, its Sourcing users saw an empty console and could not re-pick (403); only Admin could recover them.
+- Decision: a user whose city no longer exists in Settings (for Sourcing: their first city) counts as having no city: the app asks them to pick one, once (FR-40 AC5). Same for a supplier; until they pick they serve no city. Renaming a city (not just its case) is a removal: its users pick again; a case rename re-spells them (FR-38 AC3).
+- Relaxes D-010 "set once" only for this case; only Admin can edit Settings, so nobody can trigger it on themselves.
+- Affects: FR-40 AC5, DS-007, T-038

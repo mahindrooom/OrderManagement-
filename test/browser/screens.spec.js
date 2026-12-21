@@ -65,7 +65,7 @@ test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; s
   await again.getByRole('button', { name: 'Sign out' }).click();
   await expect(other.getByRole('button', { name: 'Already a supplier' }), 'FR-46 AC4 the other tab is signed out too').toBeVisible();
   await again.getByTitle(SOURCING).click(); // someone else signs in on the first tab
-  await expect(other.getByText(SOURCING), 'FR-46 AC4 the other tab follows the new login').toBeVisible();
+  await expect(other.getByText(SOURCING, { exact: true }), 'FR-46 AC4 the other tab follows the new login').toBeVisible();
 });
 
 test('FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {
