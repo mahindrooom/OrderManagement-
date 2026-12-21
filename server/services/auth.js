@@ -142,7 +142,7 @@ export class Auth {
   _applicationState(email, sub) {
     const app = this.engine.latestApplication(email);
     if (app?.status === 'PENDING')
-      return new AppError(403, 'Your supplier application is being reviewed by Pluckk. You can sign in once it is approved.', { application: { status: 'PENDING', name: app.name, submitted_at: app.created_at } });
+      return new AppError(403, 'Your supplier application is being reviewed by Pluckk. You can sign in once it is approved.', { application: { status: 'PENDING', email, name: app.name, submitted_at: app.created_at } }); // email: FR-34 AC3 form link
     const pass = jwt.sign({ purpose: 'apply', email, sub }, this.secret, { expiresIn: '30m' });
     const rejected = app?.status === 'REJECTED' ? { previous: { status: 'REJECTED', reason: app.review_note } } : {};
     return new AppError(403, 'This Google account is not a Pluckk supplier yet. Fill in the application to request access.', { application: { status: 'NONE', email, apply_token: pass, ...rejected } });

@@ -3,14 +3,13 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
-import { SOURCING, SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER } from './server.js';
+import { SOURCING, SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER, openPage } from './server.js';
 
 const POT = 'Potato Agra Fresh';
 const phone = devices['Pixel 7'];
 
 async function signIn(browser, email, device = {}) {
-  const ctx = await browser.newContext(device);
-  const page = await ctx.newPage();
+  const page = await openPage(browser, device);
   await page.goto('/');
   await page.getByTitle(email).click(); // FR-31 one-tap demo login (each button carries its email as title)
   return page;

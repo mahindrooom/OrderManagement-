@@ -49,8 +49,11 @@ test('D-012 trace gate: every PRD requirement (and each of its ACs) is named by 
   const dir = path.join(root, 'test');
   const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.(test|spec)\.js$/.test(f) && !f.endsWith('trace.test.js'));
   const have = named(files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'));
+  const req = required(prd);
+  // If the PRD's format drifts, the gate must not silently check nothing (counts on 2026-12-21: 49 FRs, 79 ACs).
+  assert.ok(req.size >= 49 && [...req.values()].reduce((n, a) => n + a.size, 0) >= 79, 'PRD parsed: fewer FRs or ACs than on 2026-12-21');
   const gaps = [];
-  for (const [fr, acs] of required(prd)) {
+  for (const [fr, acs] of req) {
     if (!acs.size) {
       if (!have.has(fr)) gaps.push(fr);
     } else for (const ac of acs) if (!have.get(fr)?.has(ac)) gaps.push(`${fr} ${ac}`);

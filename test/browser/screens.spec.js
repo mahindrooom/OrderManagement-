@@ -1,18 +1,22 @@
 // T-023: requirements that only the screens can prove: login choices, install banner, back button, remembered login.
 import { test, expect, devices } from '@playwright/test';
-import { ADMIN } from './server.js';
+import { ADMIN, openPage } from './server.js';
 
-test('FR-39 AC1/AC2: login offers "Already a supplier" (sign-in methods) and "New vendor" (steps + onboarding form)', async ({ page }) => {
+test('FR-39 AC1/AC2: login offers "Already a supplier" (sign-in methods) and "New vendor" (steps + onboarding form)', async ({ browser }) => {
+  const page = await openPage(browser);
   await page.goto('/');
+  await page.getByRole('button', { name: 'New vendor' }).click();
+  await expect(page.getByText('Demo access')).toHaveCount(0);
   await page.getByRole('button', { name: 'Already a supplier' }).click();
   await expect(page.getByText('Demo access'), 'FR-39 AC1 sign-in methods shown').toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Google (test)' }), 'FR-39 AC1 Google sign-in shown').toBeVisible();
   await page.getByRole('button', { name: 'New vendor' }).click();
   await expect(page.getByText(/finance reviews it/), 'FR-39 AC2 steps shown').toBeVisible();
   await expect(page.getByRole('link', { name: 'Open vendor onboarding form' }), 'FR-39 AC2 opens the Zoho form').toHaveAttribute('href', /^https:\/\/forms\.zohopublic\.in\//);
 });
 
 test('FR-35 AC1: with the browser install prompt available, the button opens it; accepting hides the banner', async ({ browser }) => {
-  const page = await (await browser.newContext(devices['Pixel 7'])).newPage();
+  const page = await openPage(browser, devices['Pixel 7']);
   await page.goto('/');
   await page.evaluate(() => {
     const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -26,7 +30,7 @@ test('FR-35 AC1: with the browser install prompt available, the button opens it;
 });
 
 test('FR-35 AC2/AC3: without a prompt the button shows Add to Home Screen steps; "Not now" hides it; manifest has PNG icons', async ({ browser }) => {
-  const page = await (await browser.newContext(devices['iPhone 13'])).newPage();
+  const page = await openPage(browser, devices['iPhone 13']);
   await page.goto('/');
   await page.getByRole('button', { name: 'How to install' }).click();
   await expect(page.getByText(/Add to Home Screen/), 'FR-35 AC2 steps shown').toBeVisible();
@@ -39,8 +43,8 @@ test('FR-35 AC2/AC3: without a prompt the button shows Add to Home Screen steps;
 });
 
 test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; signing out in one tab signs out every tab', async ({ browser }) => {
-  const ctx = await browser.newContext();
-  const page = await ctx.newPage();
+  const page = await openPage(browser);
+  const ctx = page.context();
   await page.goto('/');
   await page.getByTitle(ADMIN).click();
   const tab = (name) => page.getByRole('navigation').getByRole('button', { name, exact: true });
@@ -60,4 +64,26 @@ test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; s
   await expect(other.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await again.getByRole('button', { name: 'Sign out' }).click();
   await expect(other.getByRole('button', { name: 'Already a supplier' }), 'FR-46 AC4 the other tab is signed out too').toBeVisible();
+});
+
+test('FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {
+  const page = await openPage(browser, devices['Pixel 7']);
+  await page.goto('/');
+  await page.evaluate(() => (window.__googleEmail = 'new.vendor@gmail.com'));
+  await page.getByRole('button', { name: 'Sign in with Google (test)' }).click();
+  await expect(page.getByText('Apply to supply Pluckk'), 'FR-32 AC1 unknown Google sign-in opens the application').toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open vendor onboarding form' }), 'FR-34 AC1 form link carries the verified email').toHaveAttribute('href', /[?&]Email=new\.vendor%40gmail\.com$/);
+  await page.getByLabel('Business name *').fill('New Vendor Traders');
+  await page.getByLabel('Phone (WhatsApp) *').fill('+919811111111');
+  await page.getByRole('radio', { name: 'Mumbai' }).check();
+  await page.getByLabel('What do you supply? *').fill('Potato, onion from Vashi');
+  await page.getByRole('checkbox', { name: 'I have submitted the vendor onboarding form' }).check();
+  await page.getByRole('button', { name: 'Submit application' }).click();
+  await expect(page.getByText('Your application is under approval')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back to sign-in' }).click();
+  await page.getByRole('button', { name: 'Sign in with Google (test)' }).click(); // signing in again while pending
+  await expect(page.getByText('Your application is under approval'), 'FR-34 AC3 sign-in while pending shows "under approval"').toBeVisible();
+  await expect(page.getByRole('link', { name: /Open it/ }), 'FR-34 AC3 with the form link again').toHaveAttribute('href', /^https:\/\/forms\.zohopublic\.in\/.*Email=new\.vendor%40gmail\.com$/);
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0); // no session
 });
