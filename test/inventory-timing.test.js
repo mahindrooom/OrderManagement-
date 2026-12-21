@@ -132,7 +132,7 @@ test('FR-06 (D-015): indent rows whose SKU is switched off in the SKU Master are
     [
       { sku_code: 'R-POT', sku_name: 'Potato', buy_uom: 'kg', total_quantity_buy_uom: 50 },
       { sku_code: 'R-JUICE', sku_name: 'Cold Pressed Orange Juice', buy_uom: 'ea', total_quantity_buy_uom: 12 },
-      { sku_code: 'R-CHIPS', sku_name: 'Pita Chips', buy_uom: 'pack', total_quantity_buy_uom: 3 },
+      { sku_code: 'R-CHIPS', sku_name: 'Pita Chips', buy_uom: 'pack', total_quantity_buy_uom: 'three', target_rate: 'n/a' }, // bad values: still just left out
       { sku_code: 'R-NEW', sku_name: 'Kohlrabi', buy_uom: 'kg', total_quantity_buy_uom: 4 },
     ],
     master,

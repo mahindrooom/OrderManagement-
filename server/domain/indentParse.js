@@ -68,12 +68,16 @@ export function validateIndentRows(rawRows, skuMaster) {
       errors.push(`Line ${line}: missing sku_code`);
       return;
     }
+    const master = skuMaster.get(code);
+    if (master && master.active === false) {
+      inactive.push(master.item_name || code); // before the qty/rate checks: a switched-off row never blocks the upload
+      return;
+    }
     const qty = Number(rawQty);
     if (!Number.isFinite(qty) || qty < 0) {
       errors.push(`Line ${line} (${code}): quantity "${rawQty}" is not a positive number`);
       return;
     }
-    const master = skuMaster.get(code);
     // Missing, null (re-submitted preview rows) or 0 all mean "no target".
     let rate = r.target_rate === undefined || r.target_rate === null || r.target_rate === '' || Number(r.target_rate) === 0 ? null : Number(r.target_rate);
     if (rate !== null && (!Number.isFinite(rate) || rate < 0)) {
@@ -81,10 +85,6 @@ export function validateIndentRows(rawRows, skuMaster) {
       return;
     }
     if (rate === null && master?.benchmark_rate > 0) rate = master.benchmark_rate;
-    if (master && master.active === false) {
-      inactive.push(master.item_name || code);
-      return;
-    }
 
     if (bySku.has(code)) {
       const prev = bySku.get(code);
