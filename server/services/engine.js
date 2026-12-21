@@ -874,10 +874,13 @@ export class Engine {
   async _prelockRelease(actor, indent, item, vendor, before, after, reason) {
     const released = round3(before - after);
     if (released <= 0) return;
-    const last = item.prelock_releases.at(-1);
-    const quiet = last?.vendor_id === vendor.id && Date.parse(this.iso()) - Date.parse(last.at) < 60_000; // T-032: one alert per supplier per line per minute, so quote flipping cannot flood phones
-    item.prelock_releases.push({ at: this.iso(), vendor_id: vendor.id, vendor_name: vendor.name, qty: released, reason: reason || null });
+    const release = { at: this.iso(), vendor_id: vendor.id, vendor_name: vendor.name, qty: released, reason: reason || null };
+    const lastAlert = item.prelock_releases.findLast((r) => r.vendor_id === vendor.id && r.alerted_remaining !== undefined);
+    item.prelock_releases.push(release);
     const d = this.deriveItem(indent, item);
+    // D-014 (T-032): quote flipping cannot flood phones: one alert per supplier per line per minute, unless more is now uncovered than that alert said (FR-15).
+    const quiet = lastAlert && Date.parse(release.at) - Date.parse(lastAlert.at) < 60_000 && d.remaining <= lastAlert.alerted_remaining;
+    if (!quiet) release.alerted_remaining = d.remaining;
     await this.audit(actor, 'RELEASE_PRELOCK', {
       severity: 'critical',
       title: `Shortfall: ${vendor.name} dropped ${released} ${item.unit} ${item.item_name}`,

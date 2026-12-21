@@ -41,7 +41,7 @@
 | T-017 | M2 | W2: GRNs from WMS emails; "Delivered vs awarded" KPI | Tests replay the sample GRN emails | Q-5 |
 | T-030 | M2 | B4: bulk SKU master update by CSV (category, benchmark rate) | FR tests for import, validation and audit | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
-| T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | - |
+| T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | T-026 (demo Admin login is the one remaining high) |
 | T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | T-025 |
 | T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | T-025, Q-2 |
 | T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with the night owners | Q-4 |

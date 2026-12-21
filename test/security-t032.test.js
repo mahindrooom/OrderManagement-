@@ -45,6 +45,7 @@ test('T-032 NFR Security: a crafted email cannot stall the server (linear email 
   assert.ok(Date.now() - start < 500, `login check took ${Date.now() - start} ms`);
   start = Date.now();
   await assert.rejects(engine.onboardVendor(ADMIN, { name: 'X', email: evil }));
+  await assert.rejects(engine.addStaff(ADMIN, { email: evil, name: 'X', cities: ['Mumbai'] }));
   assert.ok(Date.now() - start < 500, `onboard check took ${Date.now() - start} ms`);
 });
 
@@ -98,6 +99,42 @@ test('FR-41 + T-032: a supplier flipping their quantity cannot flood staff and r
   await call('POST', '/api/vendor/quotes', { token: v2, body: { indent_id: ind.id, sku_code: POT, rate: 19, qty: 5 } });
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(to('desk'), 3, 'another supplier\'s drop in the same minute still alerts at once');
+});
+
+test('FR-15 + D-014: a worse shortfall always alerts; the quiet minute counts from the last alert sent', async (t) => {
+  const { engine, call, login, pushed, advance } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'V1', email: V1, cities: ['Mumbai'] });
+  await engine.setCatalog(ADMIN, v.id, [POT]);
+  const rows = validateIndentRows([{ sku_code: POT, item_name: 'Potato', category: 'Vegetables', unit: 'kg', required_qty: 100 }], engine.skuMap()).rows;
+  const ind = await engine.createIndent(ADMIN, { rows, city: 'Mumbai' });
+  const desk = await login(DESK);
+  await call('PUT', '/api/me/cities', { token: desk, body: { cities: ['Mumbai'] } });
+  const deskId = (await call('GET', '/api/auth/me', { token: desk })).json.user.id;
+  await engine.store.put('subscriptions', { id: 's-desk', endpoint: 'https://fcm.googleapis.com/desk', keys: { p256dh: 'x', auth: 'y' }, user_id: deskId, role: 'SOURCING', vendor_id: null });
+  const v1 = await login(V1);
+  const quote = (qty) => call('POST', '/api/vendor/quotes', { token: v1, body: { indent_id: ind.id, sku_code: POT, rate: 20, qty } });
+  const alerts = () => pushed.filter((p) => p.endpoint === 'https://fcm.googleapis.com/desk');
+  const settle = () => new Promise((r) => setTimeout(r, 150));
+  await quote(100);
+  await quote(90); // 10 kg uncovered
+  advance(30_000);
+  await call('POST', '/api/vendor/quotes/withdraw', { token: v1, body: { indent_id: ind.id, sku_code: POT, reason: 'Truck broke' } }); // 100 kg uncovered
+  await settle();
+  assert.equal(alerts().length, 2, 'FR-15 the full back-out alerts at once, inside the minute');
+  assert.match(alerts().at(-1).body, /Uncovered now 100 kg/);
+
+  advance(120_000);
+  await quote(90);
+  let n = alerts().length;
+  for (let i = 0; i < 6; i++) { // flip 90 <-> 10 every 50 s for 5 minutes
+    await quote(10);
+    advance(25_000);
+    await quote(90);
+    advance(25_000);
+  }
+  await settle();
+  n = alerts().length - n;
+  assert.ok(n >= 3 && n <= 6, `D-014 about one alert per minute while flipping (got ${n} in 5 min)`);
 });
 
 test('T-032 NFR Security: socket "refresh" spam does not rebuild a board per message', async (t) => {

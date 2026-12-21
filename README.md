@@ -15,8 +15,8 @@ npm start          # http://localhost:4000
 npm test           # allocation rules + full night-cycle end-to-end test
 ```
 
-Local mode needs no setup: data goes to `data/db.json`, login codes are shown on screen
-(no email server), and four demo suppliers are created:
+Local mode needs no setup: data goes to `data/db.json`, and four demo suppliers are created. To sign in
+locally, set `OTP_DEV_ECHO=true` (login codes shown on screen) or list emails in `DEMO_LOGINS`:
 
 | Role | Login email |
 | --- | --- |
