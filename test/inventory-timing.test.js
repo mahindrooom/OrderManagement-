@@ -121,3 +121,24 @@ test('lines lock at their own cut-off; vendors only see their city', async (t) =
   assert.equal(ind.items.find((i) => i.sku_code === 'R-111111158AG').awards[0].qty, 35);
   assert.equal(ind.lock_snapshot.lines_locked, 4);
 });
+
+test('FR-06 (D-015): indent rows whose SKU is switched off in the SKU Master are left out, counted and named', () => {
+  const master = new Map([
+    ['R-POT', { sku_code: 'R-POT', item_name: 'Potato', unit: 'kg', active: true }],
+    ['R-JUICE', { sku_code: 'R-JUICE', item_name: 'Cold Pressed Orange Juice', unit: 'ea', active: false }],
+    ['R-CHIPS', { sku_code: 'R-CHIPS', item_name: 'Pita Chips', unit: 'pack', active: false }],
+  ]);
+  const v = validateIndentRows(
+    [
+      { sku_code: 'R-POT', sku_name: 'Potato', buy_uom: 'kg', total_quantity_buy_uom: 50 },
+      { sku_code: 'R-JUICE', sku_name: 'Cold Pressed Orange Juice', buy_uom: 'ea', total_quantity_buy_uom: 12 },
+      { sku_code: 'R-CHIPS', sku_name: 'Pita Chips', buy_uom: 'pack', total_quantity_buy_uom: 3 },
+      { sku_code: 'R-NEW', sku_name: 'Kohlrabi', buy_uom: 'kg', total_quantity_buy_uom: 4 },
+    ],
+    master,
+  );
+  assert.deepEqual(v.rows.flatMap((r) => r.components.map((c) => c.sku_code)).sort(), ['R-NEW', 'R-POT'], 'switched-off SKUs are not indent lines');
+  assert.equal(v.skipped_inactive, 2);
+  assert.ok(v.warnings.some((w) => /2 row\(s\) for switched-off SKUs left out: Cold Pressed Orange Juice, Pita Chips/.test(w)), v.warnings.join(' | '));
+  assert.equal(v.errors.length, 0);
+});

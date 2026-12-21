@@ -85,6 +85,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
             <div className="flex flex-wrap gap-2">
               <Badge tone="green">{preview.rows.length} lines to publish</Badge>
               {preview.skipped_zero > 0 && <Badge>{preview.skipped_zero} zero-quantity rows skipped</Badge>}
+              {preview.skipped_inactive > 0 && <Badge>{preview.skipped_inactive} switched-off SKUs left out</Badge>}
               {cutoffs.map(([t, n]) => (
                 <Badge key={t} tone="blue">
                   {n} line{n > 1 ? 's' : ''} close at {t}

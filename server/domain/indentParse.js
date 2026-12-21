@@ -51,6 +51,7 @@ export function validateIndentRows(rawRows, skuMaster) {
   const warnings = [];
   const bySku = new Map();
   let skippedZero = 0;
+  const inactive = []; // FR-06 (D-015): SKUs switched off in the master (e.g. non-F&V) are not indent lines
   // Merged rows sent back from a preview carry their codes in `components`: validate per code again.
   const flat = rawRows.flatMap((r) => (Array.isArray(r?.components) ? r.components.map((c) => ({ ...r, components: undefined, sku_code: c.sku_code, required_qty: c.required_qty, target_rate: c.target_rate ?? r.target_rate })) : [r]));
 
@@ -80,7 +81,10 @@ export function validateIndentRows(rawRows, skuMaster) {
       return;
     }
     if (rate === null && master?.benchmark_rate > 0) rate = master.benchmark_rate;
-    if (master && master.active === false) warnings.push(`Line ${line} (${code}): SKU is marked inactive in SKU Master`);
+    if (master && master.active === false) {
+      inactive.push(master.item_name || code);
+      return;
+    }
 
     if (bySku.has(code)) {
       const prev = bySku.get(code);
@@ -118,11 +122,12 @@ export function validateIndentRows(rawRows, skuMaster) {
   const rows = [...byGroup.values()];
   const unmatched = rows.flatMap((r) => r.components.filter((c) => !c.matched).map((c) => c.sku_code));
   if (skippedZero) warnings.unshift(`${skippedZero} row(s) with 0 or empty quantity skipped.`);
+  if (inactive.length) warnings.unshift(`${inactive.length} row(s) for switched-off SKUs left out: ${inactive.slice(0, 20).join(', ')}${inactive.length > 20 ? ', …' : ''}.`);
   if (unmatched.length)
     warnings.push(`${unmatched.length} new SKU(s) will be added to the SKU Master on publish: ${unmatched.slice(0, 8).join(', ')}${unmatched.length > 8 ? '…' : ''}`);
   const noTarget = rows.filter((r) => r.target_rate === null).length;
   const merged = rows.filter((r) => r.components.length > 1).length;
   if (merged) warnings.push(`${merged} line(s) merge SKU codes with the same name and unit (suppliers see one line each).`);
   if (noTarget) warnings.push(`${noTarget} line(s) have no target rate — suppliers quote without a target.`);
-  return { rows, errors, warnings, unmatched, skipped_zero: skippedZero };
+  return { rows, errors, warnings, unmatched, skipped_zero: skippedZero, skipped_inactive: inactive.length };
 }

@@ -31,7 +31,7 @@ IDs are for traceability to the BRD. Status reflects the current build in the re
 | FR-03 | Auth | Verify identity with OTP or password before granting a role | Gap |
 | FR-04 | SKU Master | Admin maintains SKU code, name, category, unit, benchmark rate, mandi spec, active flag | Built |
 | FR-05 | Indent upload | Sourcing uploads CSV/JSON with sku_code, item_name, category, unit, required_qty, target_rate | Built |
-| FR-06 | Indent upload | Each line is matched to SKU Master; unmatched SKUs are flagged "Pending Master Catalogue Approval" | Built |
+| FR-06 | Indent upload | Each line is matched to SKU Master; unmatched SKUs are flagged "Pending Master Catalogue Approval"; rows whose SKU is switched off in the master (e.g. non-F&V, D-015) are left out and counted in the preview | Built |
 | FR-07 | Vendor catalogue | Vendor, Sourcing and Admin can set which SKUs a vendor supplies (top-right "My Supply Catalogue") | Built |
 | FR-08 | Distribution | A vendor sees only indent lines whose SKU is in their catalogue | Built |
 | FR-09 | Bidding window | Window opens on upload and closes at 5:00 AM IST; vendors submit and adjust rate + quantity any number of times before close | Built |
