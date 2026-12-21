@@ -875,12 +875,14 @@ export class Engine {
     const released = round3(before - after);
     if (released <= 0) return;
     const release = { at: this.iso(), vendor_id: vendor.id, vendor_name: vendor.name, qty: released, reason: reason || null };
-    const lastAlert = item.prelock_releases.findLast((r) => r.vendor_id === vendor.id && r.alerted_remaining !== undefined);
+    const alerted = item.prelock_releases.filter((r) => r.vendor_id === vendor.id && r.alerted_remaining !== undefined && Date.parse(release.at) - Date.parse(r.at) < 60_000);
     item.prelock_releases.push(release);
     const d = this.deriveItem(indent, item);
-    // D-014 (T-032): quote flipping cannot flood phones: one alert per supplier per line per minute, unless more is now uncovered than that alert said (FR-15).
-    const quiet = lastAlert && Date.parse(release.at) - Date.parse(lastAlert.at) < 60_000 && d.remaining <= lastAlert.alerted_remaining;
+    // D-014 (T-032): quote flipping cannot flood phones: one alert per supplier per line per minute, unless more is now
+    // uncovered than that alert said (FR-15); never more than 3 a minute.
+    const quiet = alerted.length >= 3 || (alerted.length > 0 && d.remaining <= alerted.at(-1).alerted_remaining);
     if (!quiet) release.alerted_remaining = d.remaining;
+    await this.store.put('indents', indent); // T-032: the drop is saved now, not on the indent's next write
     await this.audit(actor, 'RELEASE_PRELOCK', {
       severity: 'critical',
       title: `Shortfall: ${vendor.name} dropped ${released} ${item.unit} ${item.item_name}`,

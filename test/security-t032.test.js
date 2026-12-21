@@ -135,6 +135,30 @@ test('FR-15 + D-014: a worse shortfall always alerts; the quiet minute counts fr
   await settle();
   n = alerts().length - n;
   assert.ok(n >= 3 && n <= 6, `D-014 about one alert per minute while flipping (got ${n} in 5 min)`);
+
+  advance(120_000);
+  n = alerts().length;
+  for (let i = 0; i < 40; i++) { // each drop 0.5 kg deeper than the last: always "worse"
+    await quote(100);
+    await quote(80 - i * 0.5);
+  }
+  await settle();
+  assert.ok(alerts().length - n <= 3, `D-014 at most 3 alerts per supplier per line per minute (got ${alerts().length - n})`);
+});
+
+test('FR-15 + T-032: each drop is saved with the indent at once (not only on its next write)', async (t) => {
+  const { engine, call, login } = await boot(t);
+  const v = await engine.onboardVendor(ADMIN, { name: 'V1', email: V1, cities: ['Mumbai'] });
+  await engine.setCatalog(ADMIN, v.id, [POT]);
+  const rows = validateIndentRows([{ sku_code: POT, item_name: 'Potato', category: 'Vegetables', unit: 'kg', required_qty: 100 }], engine.skuMap()).rows;
+  const ind = await engine.createIndent(ADMIN, { rows, city: 'Mumbai' });
+  const v1 = await login(V1);
+  await call('POST', '/api/vendor/quotes', { token: v1, body: { indent_id: ind.id, sku_code: POT, rate: 20, qty: 100 } });
+  const saved = [];
+  const put = engine.store.put.bind(engine.store);
+  engine.store.put = (kind, doc) => (kind === 'indents' && saved.push(JSON.parse(JSON.stringify(doc))), put(kind, doc));
+  await call('POST', '/api/vendor/quotes', { token: v1, body: { indent_id: ind.id, sku_code: POT, rate: 20, qty: 70 } });
+  assert.equal(saved.at(-1)?.items[0].prelock_releases.length, 1, 'the last saved copy holds the drop');
 });
 
 test('T-032 NFR Security: socket "refresh" spam does not rebuild a board per message', async (t) => {

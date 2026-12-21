@@ -40,7 +40,7 @@ IDs are for traceability to the BRD. Status reflects the current build in the re
 | FR-12 | L1 allocation | Admin/Sourcing can run the 5:00 AM allocation manually and re-open the window (testing) | Built |
 | FR-13 | Ratings | Admin edits four pillars (Quality, Price, Fill rate, Delivery time); composite = simple average | Built |
 | FR-14 | Shortfall | A vendor can report a full or partial shortfall at any time with a reason; the quantity returns to the open pool and L1 re-runs | Built |
-| FR-15 | Shortfall | Every release is recorded and raises a critical alert on the Sourcing console and an SOS to other catalogue-matched vendors; repeat drops by the same supplier on the same line alert at most once a minute unless more is uncovered than the last alert said (D-014) | Built |
+| FR-15 | Shortfall | Every release is recorded and raises a critical alert on the Sourcing console and an SOS to other catalogue-matched vendors; repeat drops by the same supplier on the same line alert at most once a minute unless more is uncovered than the last alert said, and never more than 3 a minute (D-014) | Built |
 | FR-16 | Round 2 (FFF) | After 5:00 AM, Sourcing sees each SKU's target, allocated and shortfall qty, and can re-initiate one or all shortfalls | Built |
 | FR-17 | Round 2 (FFF) | Vendor applications are queued by arrival time (ms precision); Sourcing accepts or rejects each; accepted qty is deducted from the shortfall | Built |
 | FR-18 | Vendor portal | Left menu: Live Bidding, My Orders (allocated), Order History, My Catalogue, Sign out; row-wise menu on mobile | Built |

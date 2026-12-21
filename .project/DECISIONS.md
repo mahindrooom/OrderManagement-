@@ -94,7 +94,7 @@
 - Affects: FR-40 AC5, DS-007, T-038
 
 ## D-014 Security pass rules (T-032) - 2026-12-21 - Accepted
-- Shortfall alerts: one per supplier per line per minute (phone and console), counted from the last alert sent; a drop that leaves more uncovered than that alert said always alerts at once (QA T-032). Every drop is still recorded and the board updates live; another supplier's drop alerts at once. Stops one supplier flooding staff and rivals by flipping quantities.
+- Shortfall alerts: one per supplier per line per minute (phone and console), counted from the last alert sent; a drop that leaves more uncovered than that alert said alerts at once (QA T-032), up to 3 alerts per supplier per line per minute. Every drop is still recorded and the board updates live; another supplier's drop alerts at once. Stops one supplier flooding staff and rivals by flipping quantities.
 - Login codes on screen only when OTP_DEV_ECHO=true is set (no longer on by default outside production). Signing out also removes that user's phone-alert registrations on every device (FR-46 AC3, Q-9).
 - Production packages must have no high/critical npm advisory: CI runs `npm audit --omit=dev --audit-level=high`, so a new advisory blocks deploys until fixed.
 - Affects: FR-15, FR-30, FR-36, FR-41, FR-46, NFR Security, .github/workflows/test.yml
