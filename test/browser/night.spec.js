@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
-import { SOURCING, SUPPLIERS } from './server.js';
+import { SOURCING, SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER } from './server.js';
 
 const POT = 'Potato Agra Fresh';
 const phone = devices['Pixel 7'];
@@ -39,7 +39,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
     for (const [page, rate, qty] of [[v2, 29, 100], [v1, 27, 50], [v3, 28, 100]]) {
       await expect(page.getByText(POT).first()).toBeVisible(); // board loaded
       await expect(page.getByText('Tomato Hybrid Grade-A')).toHaveCount(0); // not in their catalogue
-      const c = card(page, POT, page.getByRole('button', { name: 'Submit quote' }));
+      const c = card(page, POT, page.getByLabel(/Your rate/));
       await c.getByLabel(/Your rate/).fill(String(rate));
       await c.getByLabel(/Quantity/).fill(String(qty));
       await c.getByRole('button', { name: 'Submit quote' }).click();
@@ -50,6 +50,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
   await test.step('FR-11: 05:00 IST cut-off awards lowest rates first', async () => {
     const r = await staff.request.post('/__test/clock?to=2026-11-30T23:31:00Z'); // 05:01 IST
     expect(r.ok()).toBeTruthy();
+    for (const tab of ['Live bidding', 'My orders', 'Order history', 'My catalogue']) await expect(v3.getByRole('button', { name: new RegExp(tab) }), 'FR-18 phone menu shows every section').toBeVisible();
     await v3.getByRole('button', { name: /My orders/ }).click();
     await expect(card(v3, POT, v3.getByRole('button', { name: 'Short on stock? Report shortfall' }))).toContainText(/Confirmed.*100 kg/);
     await v2.reload();
@@ -72,6 +73,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
     await expect(v2.getByText(/#1 in queue/)).toBeVisible();
 
     await staff.getByRole('button', { name: 'Gaps & Round 2', exact: true }).click(); // the alert button on Live indent
+    await expect(staff.getByText(/gap\(s\) no supplier carries: .*Tomato Hybrid Grade-A/), 'FR-33 AC3 gaps no supplier carries are listed separately').toBeVisible();
     await staff.getByRole('button', { name: 'Accept' }).click();
     await expect(staff.getByText(/Accepted/).first()).toBeVisible();
   });
@@ -84,4 +86,33 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
     expect(csv).toMatch(/Vendor V3,.*PLK-VEG-POT-01,.*,kg,80,28,2240/);
     expect(csv).toMatch(/Vendor V2,.*PLK-VEG-POT-01,.*,kg,20,29,580,.*Round 2/);
   });
+});
+
+// Runs after the Mumbai night (same server and clock: 05:01 IST, 1 Dec), so this Pune indent closes at 05:00 on 2 Dec.
+test('FR-50 AC1: Round 2 shows Complete once every gap is filled', async ({ browser }) => {
+  const desk = await signIn(browser, PUNE_SOURCING);
+  await desk.getByRole('radio', { name: 'Pune' }).check();
+  await desk.getByRole('button', { name: 'Save cities' }).click();
+  await desk.getByRole('button', { name: 'Upload indent' }).click();
+  await desk.locator('input[type=file]').setInputFiles({ name: 'pune.csv', mimeType: 'text/csv', buffer: Buffer.from('sku_code,required_qty\nPLK-VEG-POT-01,10\n') });
+  await desk.getByRole('button', { name: /Publish 1 lines to Pune suppliers/ }).click();
+
+  const v4 = await signIn(browser, PUNE_SUPPLIER, phone);
+  const q = card(v4, POT, v4.getByLabel(/Your rate/));
+  await q.getByLabel(/Your rate/).fill('25');
+  await q.getByLabel(/Quantity/).fill('6');
+  await q.getByRole('button', { name: 'Submit quote' }).click();
+  await expect(q.getByText(/Your quote/)).toBeVisible();
+
+  expect((await desk.request.post('/__test/clock?to=2026-12-01T23:31:00Z')).ok()).toBeTruthy(); // 05:01 IST, 2 Dec
+  await desk.getByRole('button', { name: /Gaps & Round 2/ }).first().click();
+  await expect(desk.getByText(/^1 SKU\(s\) short\. Applications/), 'FR-50 AC1 not complete while a gap is open').toBeVisible();
+
+  await v4.reload();
+  const r2 = card(v4, POT, v4.getByRole('button', { name: 'Apply now' }));
+  await expect(r2).toContainText('Need 4 kg');
+  await r2.getByLabel(/Rate/).fill('26');
+  await r2.getByRole('button', { name: 'Apply now' }).click();
+  await desk.getByRole('button', { name: 'Accept' }).click();
+  await expect(desk.getByText('Complete', { exact: true }), 'FR-50 AC1 every gap filled: Round 2 complete').toBeVisible();
 });

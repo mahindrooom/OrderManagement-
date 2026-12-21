@@ -30,7 +30,7 @@
 ## Constraints & conventions
 - Run exactly one server instance (in-memory queue and login rate limit; see README).
 - Supplier identity only from the JWT, never the request body.
-- Tests name the requirement they prove: `FR-## AC#`.
+- Tests name the requirement they prove: `FR-## AC#`; `test/trace.test.js` fails `npm test` when a PRD requirement or AC has no test naming it (T-023).
 
 ## Specs
 - BRD: `.project/specs/BRD.md`  PRD: `.project/specs/PRD.md` (FR-25..FR-30 added 2026-12-07)  Gap analysis: `GAP_ANALYSIS.md`

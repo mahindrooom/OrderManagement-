@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: 'test/browser',
   timeout: 120_000,
   retries: 0,
+  workers: 1, // one shared server and clock: specs run one after another
   reporter: [['list']],
   // Windows Smart App Control blocks Playwright's unsigned Chromium, so on Windows use the installed (signed) Edge; CI on Linux uses Chromium.
   use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure', screenshot: 'only-on-failure', ...(process.platform === 'win32' ? { channel: 'msedge' } : {}) },

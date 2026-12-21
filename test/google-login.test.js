@@ -13,7 +13,8 @@ const quietLog = { info() {}, warn() {}, error: console.error, log() {} };
 // Stands in for the browser push service: tests never send to a real one (a real one answered "unknown phone"
 // and deleted the subscription mid-test on fast CI networks). Records each push's endpoint.
 const pushed = [];
-const sendPush = async (sub) => { pushed.push(sub.endpoint); return { statusCode: 201 }; };
+const pushOpts = [];
+const sendPush = async (sub, _payload, opts) => { pushed.push(sub.endpoint); pushOpts.push(opts); return { statusCode: 201 }; };
 const CLIENT_ID = 'test-client.apps.googleusercontent.com';
 const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const impostor = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -66,7 +67,7 @@ test('FR-03 AC2: bad signature, wrong aud, wrong iss, expired, unverified email 
   for (const [name, token] of Object.entries(cases)) assert.equal((await login(token)).status, 401, name);
 });
 
-test('FR-03 AC3: a verified Google account that is not staff or an onboarded supplier is refused', async (t) => {
+test('FR-03 AC3 + FR-39 AC3: a verified Google account that is not staff or an onboarded supplier is refused and offered the application', async (t) => {
   const { login } = await boot(t);
   const r = await login(idToken({ email: 'stranger@gmail.com' }));
   assert.equal(r.status, 403);
@@ -157,6 +158,7 @@ test('FR-03: a Google key rotated in after the cache was filled is fetched once 
 
 test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared phone follows the current login', async (t) => {
   pushed.length = 0; // pushes from earlier tests in this file don't count
+  pushOpts.length = 0;
   const { base } = await boot(t, { demoLogins: ['om.mahindroo@pluckk.co.in', 'om.mahindroo16@gmail.com'], sourcingEmails: ['om.mahindroo16@gmail.com'] });
   const login = async (email) => (await (await fetch(`${base}/auth/demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })).json()).token;
   const post = async (url, token, body) => {
@@ -175,7 +177,8 @@ test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared ph
   await post('/push/subscribe', sourcing, { subscription }); // same phone, next login re-links it
   assert.equal((await post('/push/test', admin)).status, 409, 'AC2 old login no longer gets this phone');
   assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1 }, 'AC2 current login does');
-  assert.deepEqual(pushed, [subscription.endpoint, subscription.endpoint], 'both test alerts went to the registered phone');
+  assert.deepEqual(pushed, [subscription.endpoint, subscription.endpoint], 'FR-21 both test alerts went to the registered phone by Web Push');
+  assert.deepEqual(pushOpts.map((o) => o.urgency), ['high', 'high'], 'FR-36 AC3 every push is sent with urgency high');
 });
 
 

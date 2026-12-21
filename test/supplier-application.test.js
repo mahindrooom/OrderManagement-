@@ -114,5 +114,5 @@ test('FR-34 AC1/AC2: login config offers the vendor onboarding form; applying ne
   assert.equal(r.status, 400, 'AC2 not ticked');
   assert.match(r.body.error, /onboarding form/);
   assert.equal((await call('POST', '/auth/apply', { apply_token: pass, form: FORM })).status, 200, 'AC2 ticked');
-  assert.equal((await google('zoho@gmail.com', 'g-z')).body.application.status, 'PENDING', 'AC3 under approval');
+  assert.equal((await google('zoho@gmail.com', 'g-z')).body.application.status, 'PENDING', 'FR-34 AC3 under approval');
 });

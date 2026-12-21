@@ -80,8 +80,19 @@ async function nightCycle(t, storeCfg) {
     assert.equal(r.status, 200, JSON.stringify(r.json));
     vend[n] = { id: r.json.id };
   }
-  assert.equal((await call('PUT', `/api/staff/vendors/${vend.v1.id}/ratings`, { token: src, body: { quality: 5, price: 5, fill_rate: 5, delivery_time: 5 } })).status, 403, 'only admin rates');
+  assert.equal((await call('PUT', `/api/staff/vendors/${vend.v1.id}/ratings`, { token: src, body: { quality: 5, price: 5, fill_rate: 5, delivery_time: 5 } })).status, 403, 'FR-13 only admin rates');
   for (const n of ['v1', 'v2', 'v3']) vend[n].token = (await login(`${n}@supplier.test`)).token;
+
+  // --- FR-22 directory, FR-04 SKU master, FR-07 catalogue
+  const dirV1 = (await call('GET', '/api/staff/vendors', { token: src })).json.vendors.find((v) => v.id === vend.v1.id);
+  assert.deepEqual([dirV1.email, dirV1.phone, dirV1.supplied_skus.includes(POT), typeof dirV1.composite_rating], ['v1@supplier.test', '+919800000000', true, 'number'], 'FR-22 directory shows contact, catalogue and rating');
+  const sku = { sku_code: 'PLK-TEST-77', item_name: 'Test Gourd', category: 'Vegetables', unit: 'kg', benchmark_rate: 12, active: false };
+  assert.equal((await call('POST', '/api/admin/sku-master', { token: src, body: sku })).status, 403, 'FR-04 only Admin edits the SKU master');
+  assert.equal((await call('POST', '/api/admin/sku-master', { token: admin, body: sku })).status, 200, 'FR-04 Admin adds a SKU');
+  const master = (await call('GET', '/api/sku-master', { token: admin })).json;
+  assert.deepEqual((Array.isArray(master) ? master : master.skus).filter((s) => s.sku_code === 'PLK-TEST-77').map((s) => [s.benchmark_rate, s.active]), [[12, false]], 'FR-04 benchmark and active flag saved');
+  assert.equal((await call('PUT', '/api/vendor/catalog', { token: vend.v1.token, body: { supplied_skus: [POT] } })).json.supplied_skus.length, 1, 'FR-07 supplier sets own catalogue');
+  assert.equal((await call('PUT', `/api/staff/vendors/${vend.v1.id}/catalog`, { token: src, body: { supplied_skus: [POT, 'PLK-VEG-ONI-02'] } })).status, 200, 'FR-07 Sourcing sets a supplier catalogue');
 
   // --- indent upload (preview, then commit)
   const csv = fs.readFileSync(path.join(cfg.rootDir, 'samples', 'sample-indent.csv'));
@@ -90,7 +101,7 @@ async function nightCycle(t, storeCfg) {
   const prev = await call('POST', '/api/staff/indents/preview', { token: src, form });
   assert.equal(prev.status, 200, JSON.stringify(prev.json));
   assert.equal(prev.json.errors.length, 0);
-  assert.deepEqual(prev.json.unmatched, ['PLK-VEG-DRU-99']);
+  assert.deepEqual(prev.json.unmatched, ['PLK-VEG-DRU-99'], 'FR-06 unmatched SKU flagged');
   const rows = prev.json.rows.map((r) => (r.sku_code === POT ? { ...r, required_qty: 100, target_rate: 25, components: undefined } : r));
   const up = await call('POST', '/api/staff/indents', { token: src, body: { rows, title: 'Night indent' } });
   assert.equal(up.status, 200, JSON.stringify(up.json));
@@ -100,6 +111,7 @@ async function nightCycle(t, storeCfg) {
   const vb = await call('GET', '/api/vendor/board', { token: vend.v1.token });
   assert.deepEqual(vb.json.items.map((i) => i.sku_code).sort(), ['PLK-VEG-ONI-02', POT]);
   assert.equal(vb.json.indent.window.closes_at, '2026-11-30T23:30:00.000Z');
+  assert.ok(vb.json.indent.delivery?.hub, 'FR-24 supplier sees the delivery hub of this indent');
 
   // --- quotes
   const quote = (v, body) => call('POST', '/api/vendor/quotes', { token: vend[v].token, body });
@@ -127,7 +139,7 @@ async function nightCycle(t, storeCfg) {
     sock.once('board', res);
     sock.once('connect_error', rej);
   });
-  assert.ok(!JSON.stringify(firstBoard).includes('Vendor V1'));
+  assert.ok(!JSON.stringify(firstBoard).includes('Vendor V1'), 'FR-20 live board over the socket, without competitor names');
   const bad = ioClient(base, { auth: { token: 'nope' }, transports: ['websocket'] });
   await new Promise((res) => bad.once('connect_error', res));
   bad.close();
@@ -136,7 +148,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal((await quote('v1', { sku_code: POT, rate: 27, qty: 30 })).status, 200);
   let audit = await call('GET', '/api/staff/audit?type=RELEASE_PRELOCK', { token: src });
   assert.equal(audit.json.entries[0].data.released, 20, 'latest pre-lock release is the 50→30 cut');
-  assert.equal(audit.json.entries[0].severity, 'critical');
+  assert.equal(audit.json.entries[0].severity, 'critical', 'FR-15 release raises a critical alert');
   assert.equal((await quote('v1', { sku_code: POT, rate: 27, qty: 50 })).status, 200);
   // onion: v1 is the only quote, then withdraws → gap re-offered to v2 (SOS alert on v2's socket)
   const ONI = 'PLK-VEG-ONI-02';
@@ -148,7 +160,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal((await call('POST', '/api/vendor/quotes/withdraw', { token: vend.v1.token, body: { sku_code: ONI } })).status, 400, 'reason required');
   assert.equal((await call('POST', '/api/vendor/quotes/withdraw', { token: vend.v1.token, body: { sku_code: ONI, reason: 'Rate moved up at mandi' } })).status, 200);
   const sosToV2 = await alertP;
-  assert.equal(sosToV2.title, 'Onion Nashik Red: quotes welcome', 'FR-41 AC1: no live cover figure while bidding is open');
+  assert.equal(sosToV2.title, 'Onion Nashik Red: quotes welcome', 'FR-15 SOS to other catalogue suppliers; FR-41 AC1: no live cover figure while bidding is open');
   sock.close();
 
   // --- 5:00 AM: scheduler locks even if it wakes late (server slept)
@@ -160,7 +172,7 @@ async function nightCycle(t, storeCfg) {
   let pot = board.items.find((i) => i.sku_code === POT);
   assert.deepEqual(pot.awards.map((a) => [a.vendor_name, a.qty, a.rate]), [['Vendor V1', 50, 27], ['Vendor V3', 50, 28]]);
   assert.equal(pot.status, 'FULFILLED');
-  assert.equal((await quote('v2', { sku_code: POT, rate: 20, qty: 10 })).status, 409, 'quotes locked after cut-off');
+  assert.equal((await quote('v2', { sku_code: POT, rate: 20, qty: 10 })).status, 409, 'FR-10 quotes locked after cut-off');
 
   // --- post-lock release by V3 → gap → Round 2 auto-opens
   const v3b = (await call('GET', '/api/vendor/board', { token: vend.v3.token })).json;
@@ -169,7 +181,7 @@ async function nightCycle(t, storeCfg) {
   assert.equal((await call('POST', '/api/vendor/release', { token: vend.v3.token, body: { award_id: myAward.id, qty: 20, reason: 'Mandi arrival short' } })).status, 200);
   board = (await call('GET', '/api/staff/board', { token: src })).json;
   pot = board.items.find((i) => i.sku_code === POT);
-  assert.equal(pot.remaining_qty, 20);
+  assert.equal(pot.remaining_qty, 20, 'FR-16 Sourcing sees the shortfall');
   assert.equal(pot.round2.status, 'ACTIVE');
 
   // --- Round 2: strictly by arrival
@@ -200,10 +212,13 @@ async function nightCycle(t, storeCfg) {
   assert.match(po.text, /Vendor V3,.*,kg,30,28,840/);
   assert.match(po.text, /Vendor V2,.*,kg,20,29,580,25,YES,Round 2/);
   assert.equal((await call('GET', `/api/staff/indents/${board.indent.id}/po.csv`, { token: vend.v1.token })).status, 403);
+  const summary = (await call('GET', `/api/staff/indents/${board.indent.id}/summary.csv`, { token: src })).text;
+  assert.match(summary, /PLK-VEG-POT-01,Potato Agra Fresh,Vegetables,kg,100,100,0,25,27\.7,.*Vendor V1 50kg @ 27 \| Vendor V3 30kg @ 28 \| Vendor V2 20kg @ 29,FULFILLED/, 'FR-23 SKU summary: required, fulfilled, target, avg procured rate, suppliers, status');
+  assert.match(summary, /PLK-VEG-ONI-02,.*,120,0,120,.*,GAP/, 'FR-23 an unfilled line shows its gap');
 
   // --- vendor history is real data
   const hist = (await call('GET', '/api/vendor/history', { token: vend.v3.token })).json.orders;
-  assert.deepEqual(hist.map((h) => [h.sku_code, h.awarded_qty, h.released_qty, h.committed_qty]), [[POT, 50, 20, 30]]);
+  assert.deepEqual(hist.map((h) => [h.sku_code, h.awarded_qty, h.released_qty, h.committed_qty]), [[POT, 50, 20, 30]], 'FR-19 order history is real data');
 
   // --- audit is complete and survives restart
   const allAudit = (await call('GET', '/api/staff/audit?limit=500', { token: admin })).json.entries; // Admin sees every entry (FR-42 AC1)
@@ -216,4 +231,11 @@ async function nightCycle(t, storeCfg) {
   assert.equal(board.indent.window.status, 'LOCKED', 'state survives restart; token still valid');
   assert.equal(board.items.find((i) => i.sku_code === POT).allocated_qty, 100);
   assert.equal((await call('GET', '/api/staff/audit?limit=500', { token: admin })).json.entries.length, allAudit.length);
+
+  // --- FR-12: Admin re-opens bidding (testing); Sourcing cannot; Sourcing runs the cut-off by hand
+  assert.equal((await call('POST', '/api/staff/window/reopen', { token: src, body: { indent_id: board.indent.id } })).status, 403, 'FR-12 only Admin re-opens');
+  assert.equal((await call('POST', '/api/staff/window/reopen', { token: admin, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 Admin re-opens bidding');
+  assert.equal((await call('GET', '/api/staff/board', { token: src })).json.indent.window.status, 'OPEN', 'FR-12 window open again');
+  assert.equal((await call('POST', '/api/staff/window/lock', { token: src, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 Sourcing runs the allocation by hand');
+  assert.equal((await call('GET', '/api/staff/board', { token: src })).json.indent.window.status, 'LOCKED', 'FR-12 window locked after the manual run');
 }
