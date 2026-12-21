@@ -1,7 +1,7 @@
 // T-022 (D-012): one full night through the real screens. Sourcing works on a desktop browser,
 // suppliers on phone-sized browsers. Only the clock is moved by the test (server.js /__test/clock).
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
 import { SOURCING, SUPPLIERS } from './server.js';
 
@@ -18,7 +18,7 @@ async function signIn(browser, email, device = {}) {
 // The smallest box that holds both the product name and the given control.
 const card = (page, name, control) => page.locator('div').filter({ hasText: name }).filter({ has: control }).last();
 
-test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-16 FR-17 FR-23: full night in the browser, staff on desktop, suppliers on phones', async ({ browser }) => {
+test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on desktop, suppliers on phones', async ({ browser }) => {
   const staff = await signIn(browser, SOURCING);
 
   await test.step('FR-40 AC1: Sourcing picks one city on first use', async () => {
@@ -26,17 +26,18 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-16 FR-17 FR-23: full night in the browser
     await staff.getByRole('button', { name: 'Save cities' }).click();
   });
 
-  await test.step('FR-05 FR-06: upload the indent, preview, publish', async () => {
+  await test.step('FR-05: upload the indent, preview, publish', async () => {
     await staff.getByRole('button', { name: 'Upload indent' }).click();
-    await staff.locator('input[type=file]').setInputFiles(path.resolve('samples/sample-indent.csv'));
+    await staff.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('../../samples/sample-indent.csv', import.meta.url)));
     await staff.getByRole('button', { name: /Publish \d+ lines to Mumbai suppliers/ }).click();
     await expect(staff.getByText(POT).first()).toBeVisible();
   });
 
   const [v1, v2, v3] = await Promise.all(SUPPLIERS.map((e) => signIn(browser, e, phone)));
 
-  await test.step('FR-08 FR-09: each supplier sees only catalogue items and quotes on a phone', async () => {
+  await test.step('FR-08 FR-09: each supplier sees only catalogue items and submits a quote on a phone', async () => {
     for (const [page, rate, qty] of [[v2, 29, 100], [v1, 27, 50], [v3, 28, 100]]) {
+      await expect(page.getByText(POT).first()).toBeVisible(); // board loaded
       await expect(page.getByText('Tomato Hybrid Grade-A')).toHaveCount(0); // not in their catalogue
       const c = card(page, POT, page.getByRole('button', { name: 'Submit quote' }));
       await c.getByLabel(/Your rate/).fill(String(rate));
@@ -55,14 +56,14 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-16 FR-17 FR-23: full night in the browser
     await expect(v2.getByText('Not awarded')).toBeVisible();
   });
 
-  await test.step('FR-14 FR-16: supplier V3 reports a 20 kg shortfall; Round 2 opens', async () => {
+  await test.step('FR-14: supplier V3 reports a 20 kg shortfall after cut-off', async () => {
     await v3.getByRole('button', { name: 'Short on stock? Report shortfall' }).click();
     await v3.getByLabel(/Quantity you cannot supply/).fill('20');
     await v3.getByRole('button', { name: 'Confirm' }).click();
     await expect(v3.getByText(/You released 20 kg of 100 kg/)).toBeVisible();
   });
 
-  await test.step('FR-17: supplier V2 applies in Round 2; Sourcing accepts', async () => {
+  await test.step('FR-17: Round 2 offers the gap; supplier V2 applies; Sourcing accepts', async () => {
     const c = card(v2, POT, v2.getByRole('button', { name: 'Apply now' }));
     await expect(c).toContainText('Need 20 kg');
     await c.getByLabel(/Quantity/).fill('20');
@@ -75,7 +76,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-16 FR-17 FR-23: full night in the browser
     await expect(staff.getByText(/Accepted/).first()).toBeVisible();
   });
 
-  await test.step('FR-23: the PO lists every supplier order', async () => {
+  await test.step('Per-supplier PO (po.csv) lists every order, Round 2 included', async () => {
     await staff.getByRole('button', { name: 'Live indent' }).click();
     const [dl] = await Promise.all([staff.waitForEvent('download'), staff.getByRole('button', { name: 'PO (per supplier)' }).click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8');

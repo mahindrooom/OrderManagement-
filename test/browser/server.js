@@ -16,7 +16,7 @@ if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])))
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, 1 Dec 2026
   const ctx = await createApp(cfg, { clock: () => now, log: { info() {}, warn() {}, error: console.error, log() {} } });
 
-  // Night setup the browser test does not exercise: Sourcing's city and three Mumbai potato/onion suppliers.
+  // Night setup the browser test does not exercise: three Mumbai potato/onion suppliers (Sourcing picks its city on screen).
   const admin = { id: 'setup', email: ADMIN, role: 'ADMIN' };
   for (const [i, email] of SUPPLIERS.entries()) {
     await ctx.engine.onboardVendor(admin, { name: `Vendor V${i + 1}`, email, phone: '+919800000000', cities: ['Mumbai'], supplied_skus: ['PLK-VEG-POT-01', 'PLK-VEG-ONI-02'] });

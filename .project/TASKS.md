@@ -24,7 +24,7 @@
 | T-020 | Round 2 finished when filled; close for good | FR-50 | claude | review |
 | T-010 | Dropped (D-012): WMS API onboarding, replaced by the email intake T-015 | FR-34, D-008 | - | done |
 | T-021 | CI: tests on every push; Render deploys only green commits | D-012, all FR | claude | done |
-| T-022 | Browser test of a full night (Playwright, phone + desktop) | FR-05..FR-17, FR-23 | claude | review |
+| T-022 | Browser test of a full night (Playwright, phone + desktop) | FR-05, FR-08, FR-09, FR-11, FR-14, FR-17, FR-31, FR-40 | claude | done |
 | T-023 | Trace gate in CI; tests for FR-35 and FR-39 | D-012, FR-35, FR-39 | - | todo |
 | T-024 | QA sign-off of T-004, T-013, T-019, T-020 | D-012 | - | todo |
 | T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | todo |
