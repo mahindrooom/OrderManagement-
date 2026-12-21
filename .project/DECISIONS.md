@@ -98,3 +98,10 @@
 - Login codes on screen only when OTP_DEV_ECHO=true is set (no longer on by default outside production). Signing out also removes that user's phone-alert registrations on every device (FR-46 AC3, Q-9).
 - Production packages must have no high/critical npm advisory: CI runs `npm audit --omit=dev --audit-level=high`, so a new advisory blocks deploys until fixed.
 - Affects: FR-15, FR-30, FR-36, FR-41, FR-46, NFR Security, .github/workflows/test.yml
+
+## D-015 SKU master = raw, active WMS products in their buying unit - 2026-12-21 - Accepted
+- Context: owner supplied the full WMS `product` table (pluckk_wms dump, PDF, 4,398 products) to update the SKU master (FR-25), naming columns name, sku_code, uom.
+- Decision (owner): import only `product_type = raw` and `active = 1` (1,691 products); unit = `buy_uom` (what the nightly indent and supplier quotes use), not `uom` (stock unit; would have switched ~65 SKUs, e.g. fruit kg -> ea). Names from the PDF; where its letters match the 1 Dec Mumbai export, that file's exact spacing (the PDF drops spaces at cell wraps).
+- Done 2026-12-21 on live via Admin import: 7 added, 8 updated (7 names, 1 unit), 1,676 unchanged; nothing removed. File kept locally at data/sku_master_raw_active.csv (git-ignored).
+- Not done: 34 test/sample codes (raw+active in WMS) and the 12 PLK-* seed SKUs stay in the master; cleanup is an owner call.
+- Affects: FR-25, T-030
