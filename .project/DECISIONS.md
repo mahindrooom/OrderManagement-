@@ -103,5 +103,5 @@
 - Context: owner supplied the full WMS `product` table (pluckk_wms dump, PDF, 4,398 products) to update the SKU master (FR-25), naming columns name, sku_code, uom.
 - Decision (owner): import only `product_type = raw` and `active = 1` (1,691 products); unit = `buy_uom` (what the nightly indent and supplier quotes use), not `uom` (stock unit; would have switched ~65 SKUs, e.g. fruit kg -> ea). Names from the PDF; where its letters match the 1 Dec Mumbai export, that file's exact spacing (the PDF drops spaces at cell wraps).
 - Done 2026-12-21 on live via Admin import: 7 added, 8 updated (7 names, 1 unit), 1,676 unchanged; nothing removed. File kept locally at data/sku_master_raw_active.csv (git-ignored).
-- Not done: 34 test/sample codes (raw+active in WMS) and the 12 PLK-* seed SKUs stay in the master; cleanup is an owner call.
+- Owner 2026-12-21: switched off (active = false, kept for history) the 34 test/sample codes (raw+active in WMS) and the 12 PLK-* seed SKUs; no open indent used them; two demo suppliers' catalogues listed PLK codes. Live master: 1,706 SKUs, 1,660 active. 3 RM-* packaging SKUs left as they are.
 - Affects: FR-25, T-030
