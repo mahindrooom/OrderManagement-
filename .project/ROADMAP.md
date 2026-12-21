@@ -64,6 +64,7 @@
 | Q-9 | Signing out ends that login on every device (also on a shared shop phone + desktop); keep that? | Every sign-out ends it everywhere (FR-46 AC3) | - | open |
 | Q-10 | After Round 2 is "closed for good", should Admin re-opening bidding undo it? | Stays closed for good until the next indent | - | open |
 | Q-11 | PRD FR-12 says Admin/Sourcing re-open bidding; app allows Admin only. Correct the PRD to Admin only? | Admin only (tested) | - | open |
+| Q-12 | D-013: when Admin removes or renames a city, its Sourcing users and suppliers pick their city again once (exception to "set once", D-010). Keep? | Yes, they re-pick | - | open |
 
 ## Test gates
 1. The requirement exists first: an FR-## with numbered ACs in `.project/specs/PRD.md`.
