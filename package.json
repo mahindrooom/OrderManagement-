@@ -13,7 +13,8 @@
     "dev:server": "node --env-file-if-exists=.env --watch server/index.js",
     "dev:client": "npm --prefix client run dev",
     "build": "npm install && npm --prefix client install --include=dev && npm --prefix client run build",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "cors": "^2.8.6",
@@ -27,6 +28,7 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "mongodb-memory-server": "^11.4.0",
     "socket.io-client": "^4.8.1"
   }

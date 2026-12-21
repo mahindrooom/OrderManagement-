@@ -9,3 +9,5 @@ data/
 .DS_Store
 Thumbs.db
 .project/roadmap/index.html
+test-results/
+playwright-report/

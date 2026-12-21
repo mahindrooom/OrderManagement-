@@ -24,6 +24,7 @@
 - Deploy: Render Blueprint `render.yaml` (main branch); TRUST_PROXY must match proxy hops (check /api/health client_ip)
 - Run: `npm start` (reads .env)
 - Test: `npm test` (set SKIP_MONGO_TEST=1 to skip the MongoDB variant)
+- Browser test (T-022): `npm --prefix client run build` then `npm run test:browser` (Playwright; Edge on Windows)
 - CI: `.github/workflows/test.yml` runs npm test + client build on every push/PR; Render set to deploy main only when it passes (dashboard confirmed 2026-12-18; red-commit proof waived, check on first real red commit, T-021)
 
 ## Constraints & conventions

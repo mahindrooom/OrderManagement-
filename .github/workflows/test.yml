@@ -1,4 +1,4 @@
-# T-021 (D-012): every push and pull request runs the full test suite and the production client build.
+# T-021 (D-012): every push and pull request runs the full test suite, the production client build and (T-022) the browser night test.
 # Render deploys main only when these checks pass (render.yaml autoDeployTrigger: checksPass).
 name: test
 on:
@@ -20,3 +20,5 @@ jobs:
       - run: npm ci
       - run: npm test # includes the MongoDB variant (in-memory MongoDB, no secrets)
       - run: npm --prefix client ci && npm --prefix client run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser # T-022: a full night through the real screens (desktop staff, phone suppliers)
