@@ -40,4 +40,4 @@
 | T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | - | todo |
 | T-036 | Go-live night and week-1 daily review | D-012 | Om | todo |
 | T-037 | Baseline fill rate + late drop-outs from WhatsApp ordering | D-012, BRD metrics | Om | todo |
-| T-038 | Close QA test gaps: city refusals + alert routing (T-013), Round 2 close/review, FR-46 sign-in as someone else; fix: Sourcing whose city was removed is asked to pick again | FR-37, FR-38, FR-46, FR-50, D-012 | - | todo |
+| T-038 | Close QA test gaps: city refusals + alert routing (T-013), Round 2 close/review, FR-46 sign-in as someone else; fix: Sourcing whose city was removed is asked to pick again | FR-37, FR-38, FR-46, FR-50, D-012 | claude | review |

@@ -586,7 +586,8 @@ export class Engine {
     return this.mutate(async () => {
       if (actor.role === 'ADMIN') throw bad('Admin works in every city');
       const current = actor.role === 'VENDOR' ? this.vendor(actor.vendor_id)?.cities : this.store.get('users', actor.id)?.cities;
-      if (current?.length) throw forbidden(actor.role === 'VENDOR' ? 'Your city is set. Ask Pluckk to change it.' : 'Your city is set. Ask an Admin to change it.'); // FR-40 AC1, FR-42 AC2
+      const exists = new Set(this.settings().cities.map((c) => c.name.toLowerCase())); // FR-40 AC5: a city removed from Settings counts as none
+      if (current?.some((c) => exists.has(String(c).toLowerCase()))) throw forbidden(actor.role === 'VENDOR' ? 'Your city is set. Ask Pluckk to change it.' : 'Your city is set. Ask an Admin to change it.'); // FR-40 AC1, FR-42 AC2
       const cities = this._oneCity(list);
       if (!cities.length) throw bad('Pick a city');
       if (actor.role === 'VENDOR') await this.store.put('vendors', { ...this.vendor(actor.vendor_id), cities });

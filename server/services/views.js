@@ -15,7 +15,7 @@ function cityScope(engine, user, city) {
     city: shown,
     my_cities: mine.map((c) => ({ name: c, indent: engine.activeIndent(c)?.number || null })),
     all_cities: engine.settings().cities.map((c) => c.name),
-    needs_cities: user.role !== 'ADMIN' && !picked?.length,
+    needs_cities: user.role !== 'ADMIN' && !picked?.some((c) => engine.settings().cities.some((s) => s.name.toLowerCase() === String(c).toLowerCase())), // FR-40 AC5
   };
 }
 

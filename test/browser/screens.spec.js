@@ -1,6 +1,6 @@
 // T-023: requirements that only the screens can prove: login choices, install banner, back button, remembered login.
 import { test, expect, devices } from '@playwright/test';
-import { ADMIN, openPage } from './server.js';
+import { ADMIN, SOURCING, openPage } from './server.js';
 
 test('FR-39 AC1/AC2: login offers "Already a supplier" (sign-in methods) and "New vendor" (steps + onboarding form)', async ({ browser }) => {
   const page = await openPage(browser);
@@ -42,7 +42,7 @@ test('FR-35 AC2/AC3: without a prompt the button shows Add to Home Screen steps;
   for (const size of ['192x192', '512x512']) expect(icons.some((i) => i.sizes === size && i.type === 'image/png'), `FR-35 AC3 ${size} PNG icon`).toBe(true);
 });
 
-test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; signing out in one tab signs out every tab', async ({ browser }) => {
+test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; signing out, or signing in as someone else, in one tab applies to every tab', async ({ browser }) => {
   const page = await openPage(browser);
   const ctx = page.context();
   await page.goto('/');
@@ -64,6 +64,8 @@ test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; s
   await expect(other.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await again.getByRole('button', { name: 'Sign out' }).click();
   await expect(other.getByRole('button', { name: 'Already a supplier' }), 'FR-46 AC4 the other tab is signed out too').toBeVisible();
+  await again.getByTitle(SOURCING).click(); // someone else signs in on the first tab
+  await expect(other.getByText(SOURCING), 'FR-46 AC4 the other tab follows the new login').toBeVisible();
 });
 
 test('FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {

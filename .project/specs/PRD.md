@@ -205,6 +205,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: Admin lists Sourcing users and sets each one's city (one).
 - AC3: Sourcing with no city gets no indent board and cannot add suppliers; of the supplier list and applications they see only entries with no city (AC4).
 - AC4: Sourcing sees and changes only suppliers and applications of their own city (list, onboard, edit, catalogue, CSV import, approve/reject); others are hidden or refused (403). Suppliers with no city are visible to all staff; only Admin can clear a supplier's city.
+- AC5 (added 2026-12-21, T-038): If Admin removes a user's city from Settings, that user counts as having no city: the app asks them to pick one again (once, as in AC1).
 
 ### FR-41 Suppliers see only their own quote before cut-off (Traces: BR-02; owner request 2026-12-14; D-010)
 - AC1: While bidding is open the supplier board carries no standing (winning/outbid), no likely award and no live remaining/covered figure; it shows the requirement and the supplier's own quote only.
