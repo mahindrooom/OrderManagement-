@@ -34,7 +34,6 @@ export async function createApp(cfg, { clock, log = console, fetchJwks, sendPush
   // Trust X-Forwarded-For only behind a proxy that rewrites it (Render measured 3 hops, see render.yaml);
   // otherwise a client could fake its IP and bypass the login-code limit (FR-30).
   app.set('trust proxy', cfg.trustProxy);
-  app.use(express.json({ limit: '1mb' }));
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');

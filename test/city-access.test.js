@@ -86,7 +86,7 @@ test('FR-37 AC2/AC3/AC5: Sourcing and suppliers pick their cities and see and ac
 });
 
 test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', async (t) => {
-  const { engine, base, rows, call, login } = await boot(t);
+  const { engine, base, rows, call, login, setNow } = await boot(t);
   const v = await engine.onboardVendor(ADMIN, { name: 'Two City', email: SUPPLIER, cities: ['Mumbai'] });
   await engine.setCatalog(ADMIN, v.id, ['PLK-VEG-POT-01']);
   const mum = await engine.createIndent(ADMIN, { rows: rows(100), city: 'Mumbai' });
@@ -113,6 +113,7 @@ test('FR-37 AC4: a shortfall alert reaches only staff who work in that city', as
   // An Admin city change (FR-40 AC2) applies to an already-open connection (other tabs and phones are not reloaded).
   const pId = (await call('GET', '/api/auth/me', pBuyer)).json.user.id;
   await engine.setStaffCity(ADMIN, pId, ['Mumbai']);
+  setNow('2026-11-30T19:02:00Z'); // T-032: same supplier's next drop alerts only after a minute
   await call('POST', '/api/vendor/quotes', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', rate: 20, qty: 30 });
   await call('POST', '/api/vendor/quotes/withdraw', sup, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01', reason: 'Rain' });
   await new Promise((r) => setTimeout(r, 200));

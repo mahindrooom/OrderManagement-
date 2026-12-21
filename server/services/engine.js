@@ -429,7 +429,7 @@ export class Engine {
       const email = String(body.email || '').trim().toLowerCase();
       const name = String(body.name || '').trim();
       if (!name) throw bad('Supplier name is required');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('A valid email is required (used for login OTP)');
+      if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) throw bad('A valid email is required (used for login OTP)');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('A supplier with this email already exists');
       const city = this._oneCity(body.cities).length ? this._oneCity(body.cities) : this._ownCity(actor);
       if (actor.role === 'SOURCING' && !city.length) throw forbidden('You have no city yet. Ask Admin to set your city.'); // FR-40 AC3
@@ -609,7 +609,7 @@ export class Engine {
   addStaff(actor, body) {
     return this.mutate(async () => {
       const email = String(body.email || '').trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Enter a valid email');
+      if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) throw bad('Enter a valid email');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('This email is a supplier');
       if (this.store.find('users', (u) => u.email === email)) throw conflict('This person already has a login; change their city or access below');
       const cities = this._oneCity(body.cities);
@@ -717,7 +717,7 @@ export class Engine {
         const line = i + 2;
         const email = String(r.email || '').trim().toLowerCase();
         const existing = this.store.find('vendors', (v) => v.email === email);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push(`Line ${line}: invalid email "${r.email || ''}"`);
+        if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) errors.push(`Line ${line}: invalid email "${r.email || ''}"`);
         else if (seen.has(email)) errors.push(`Line ${line}: ${email} appears twice`);
         else if (this.store.find('users', (u) => u.email === email && u.role !== 'VENDOR')) errors.push(`Line ${line}: ${email} is a Pluckk staff login`);
         seen.add(email);
@@ -874,6 +874,8 @@ export class Engine {
   async _prelockRelease(actor, indent, item, vendor, before, after, reason) {
     const released = round3(before - after);
     if (released <= 0) return;
+    const last = item.prelock_releases.at(-1);
+    const quiet = last?.vendor_id === vendor.id && Date.parse(this.iso()) - Date.parse(last.at) < 60_000; // T-032: one alert per supplier per line per minute, so quote flipping cannot flood phones
     item.prelock_releases.push({ at: this.iso(), vendor_id: vendor.id, vendor_name: vendor.name, qty: released, reason: reason || null });
     const d = this.deriveItem(indent, item);
     await this.audit(actor, 'RELEASE_PRELOCK', {
@@ -884,6 +886,7 @@ export class Engine {
       sku_code: item.sku_code,
       data: { vendor_id: vendor.id, released, remaining: d.remaining },
     });
+    if (quiet) return;
     this.notifier.staff({ severity: 'critical', title: `Shortfall: ${item.item_name}`, body: `${vendor.name} dropped ${released} ${item.unit}. Uncovered now ${d.remaining} ${item.unit}.`, tag: `release-${item.sku_code}` }, indent.city);
     if (d.remaining > 0)
       this.notifier.vendors(

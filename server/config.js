@@ -42,7 +42,7 @@ export const config = {
   trustProxy: Number(process.env.TRUST_PROXY || 0), // proxy hops in front of the app; 0 = direct
   // In dev the OTP is returned in the API response so you can test without an SMTP server.
   // Never enable this in production.
-  otpDevEcho: process.env.OTP_DEV_ECHO ? process.env.OTP_DEV_ECHO === 'true' : !isProd,
+  otpDevEcho: process.env.OTP_DEV_ECHO === 'true', // T-032: opt-in only; a deploy without NODE_ENV must not show login codes
 
   // Sign in with Google (D-004): OAuth client ID from Google Cloud Console; not a secret.
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',

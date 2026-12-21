@@ -50,7 +50,7 @@ export class Auth {
 
   async requestOtp(rawEmail) {
     const email = String(rawEmail || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError(400, 'Enter a valid email address');
+    if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) throw new AppError(400, 'Enter a valid email address'); // T-032: linear-time check (old one stalled the server)
     const role = this.roleOf(email);
     if (role !== 'VENDOR') this._staffBlocked(email);
     if (role === 'VENDOR') {
@@ -197,6 +197,7 @@ export class Auth {
   async logout(user) {
     const u = this.store.get('users', user.id);
     if (u) await this.store.put('users', { ...u, session_v: (u.session_v || 0) + 1 });
+    for (const s of this.store.all('subscriptions').filter((x) => x.user_id === user.id)) await this.store.remove('subscriptions', s.id); // T-032: no alerts to a signed-out phone
     return { ok: true };
   }
 

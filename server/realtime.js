@@ -29,7 +29,13 @@ export function attachRealtime(httpServer, { engine, auth, notifier, corsOrigin 
     const first = boardFor(socket);
     if (first) socket.emit('board', first);
     // Clients ask for a fresh copy after waking from background (mobile browsers drop sockets).
-    socket.on('refresh', () => { const b = boardFor(socket); if (b) socket.emit('board', b); });
+    let lastRefresh = 0;
+    socket.on('refresh', () => {
+      if (Date.now() - lastRefresh < 1000) return; // T-032: one rebuild per second per socket
+      lastRefresh = Date.now();
+      const b = boardFor(socket);
+      if (b) socket.emit('board', b);
+    });
   });
 
   // Coalesce bursts of changes into one publish (~<150 ms, well under the 2 s NFR).

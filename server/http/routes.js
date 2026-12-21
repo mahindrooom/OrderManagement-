@@ -13,6 +13,7 @@ const STAFF = ['ADMIN', 'SOURCING'];
 
 export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) {
   const r = express.Router();
+  r.use(express.json({ limit: '1mb' })); // T-032: here, so a malformed body reaches the JSON error handler below
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
   const wrap = (fn) => async (req, res, next) => {
@@ -40,11 +41,12 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   const hits = new Map();
   const ipLimit = (req, _res, next) => {
     const now = Date.now();
-    const key = `${req.path}|${req.ip}`;
+    const key = `${req.path.toLowerCase().replace(/\/+$/, '')}|${req.ip}`; // T-032: /Verify-OTP/ shares the /verify-otp bucket
     const recent = (hits.get(key) || []).filter((t) => now - t < cfg.otpIpWindowMs);
     if (recent.length >= cfg.otpIpLimit) return next(new AppError(429, 'Too many login attempts from this network. Try again in a few minutes.'));
     recent.push(now);
     hits.set(key, recent);
+    if (hits.size > 10_000) for (const [k, ts] of hits) if (now - ts.at(-1) >= cfg.otpIpWindowMs) hits.delete(k); // T-032: bounded memory
     next();
   };
   const readUpload = (req) => {

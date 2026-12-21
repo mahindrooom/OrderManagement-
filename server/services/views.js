@@ -216,7 +216,7 @@ export function indentKpis(engine, indent) {
 export function vendorBoard(engine, user, city) {
   const vendor = engine.vendor(user.vendor_id);
   const scope = cityScope(engine, user, city);
-  const indent = engine.activeIndent(scope.city);
+  const indent = scope.city ? engine.activeIndent(scope.city) : null; // T-032: no city -> no other city's indent
   const s = engine.settings();
   const base = {
     ...scope,

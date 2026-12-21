@@ -92,3 +92,9 @@
 - Decision: a user whose city no longer exists in Settings (for Sourcing: their first city) counts as having no city: the app asks them to pick one, once (FR-40 AC5). Same for a supplier; until they pick they serve no city. Renaming a city (not just its case) is a removal: its users pick again; a case rename re-spells them (FR-38 AC3).
 - Relaxes D-010 "set once" only for this case; only Admin can edit Settings, so nobody can trigger it on themselves.
 - Affects: FR-40 AC5, DS-007, T-038
+
+## D-014 Security pass rules (T-032) - 2026-12-21 - Accepted
+- Shortfall alerts: one per supplier per line per minute (phone and console). Every drop is still recorded and the board updates live; another supplier's drop alerts at once. Stops one supplier flooding staff and rivals by flipping quantities.
+- Login codes on screen only when OTP_DEV_ECHO=true is set (no longer on by default outside production). Signing out also removes that user's phone-alert registrations on every device (FR-46 AC3, Q-9).
+- Production packages must have no high/critical npm advisory: CI runs `npm audit --omit=dev --audit-level=high`, so a new advisory blocks deploys until fixed.
+- Affects: FR-30, FR-36, FR-41, FR-46, NFR Security, .github/workflows/test.yml

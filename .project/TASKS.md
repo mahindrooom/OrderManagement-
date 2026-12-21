@@ -34,7 +34,7 @@
 | T-029 | Z1: Zoho form webhook creates the pending application (Q-6) | FR-34, D-008 | - | todo |
 | T-030 | B4: bulk SKU master update by CSV | FR-04, FR-25 | - | todo |
 | T-031 | Load and timing test (2x suppliers, cut-off on time, restart) | NFR Latency, NFR Time, NFR Persistence | - | todo |
-| T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | - | todo |
+| T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | claude | review |
 | T-033 | Real-phone check: alerts, Back, remembered login (1 Android, 1 iPhone) | FR-35, FR-36, FR-46 | Om | todo |
 | T-034 | Every launch supplier signed in once + test alert | FR-29, FR-36, FR-37 | Om | todo |
 | T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | - | todo |
