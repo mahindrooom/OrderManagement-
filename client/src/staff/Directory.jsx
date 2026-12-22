@@ -51,7 +51,7 @@ function CsvImport({ label, path, hint, onDone }) {
           ) : (
             <ul className="list-disc space-y-1 pl-5 text-sm text-red-800">
               {result.message
-                .replace(/^Nothing imported\. Fix these rows: /, '')
+                .replace(/^Nothing (imported|updated)\. Fix these rows: /, '')
                 .split('; ')
                 .map((m) => (
                   <li key={m}>{m}</li>
@@ -349,6 +349,7 @@ export function SkuMaster({ isAdmin }) {
         <div className="flex gap-2">
           <input className={inputCls + ' sm:w-64'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
           {isAdmin && <CsvImport label="Import product list" path="/admin/sku-master/import" hint="The full inventory export (sku_code, sku_name, buy_uom). Zero-quantity rows are included." onDone={reload} />}
+          {isAdmin && <CsvImport label="Update categories / rates" path="/admin/sku-master/bulk-update" hint="Columns: sku_code, category, benchmark_rate. A blank cell leaves that value as it is. Any bad row: nothing changes." onDone={reload} />}
           {isAdmin && (
             <Button onClick={() => setEdit({})}>
               <Plus className="size-4" /> Add SKU

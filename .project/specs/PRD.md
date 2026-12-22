@@ -253,3 +253,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: When every gap past its cut-off is filled, the Gaps & Round 2 screen shows Round 2 as complete (each filled item already closes itself).
 - AC2: After the last line's cut-off, Admin or own-city Sourcing can "Close Round 2 for good" (with a confirm): open items stop as in FR-47, and Round 2 cannot open again for that indent, neither by hand (409) nor automatically on a gap or a supplier release. Stop / re-open (FR-47) stays available until then.
 - AC3: The screen shows Round 2 closed for good with the time and who closed it; Open buttons are hidden. The next indent starts with Round 2 available again. Refused while lines are still in bidding (409) and for another city (403).
+
+### FR-51 Bulk SKU master update by CSV (Traces: FR-04, FR-25, FR-24; plan item B4, T-030)
+- Admin uploads a CSV with `sku_code` and one or both of `category`, `benchmark_rate`. Each row changes only the columns it has; a blank cell leaves that value as it is. Names, units and switched-on/off are not touched (FR-25 import and the SKU edit form do those).
+- AC1: Given SKUs A and B, a file "A, Leafy, 40" and "B, (blank), 25" sets A's category to Leafy and rate to 40, and B's rate to 25 with its category unchanged. The result says how many were updated and unchanged; one audit entry records it.
+- AC2: If any row is bad (unknown code, a code twice, rate not a number of 0 or more, category over 60 characters) or the file has neither column, nothing changes and the message names each bad line.
+- AC3: A line of tonight's indent whose SKU changes category shows the new category; its cut-off does not move (set at upload, FR-24). The next upload uses the new category for category cut-off rules and the new benchmark rate as the default target rate.

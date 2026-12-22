@@ -195,6 +195,11 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
 
   // ---------------------------------------------------------------- admin
   r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
+  // FR-51: lower-cased headers; sku_code also accepted as "sku" or "code"
+  r.post('/admin/sku-master/bulk-update', admin, upload.single('file'), wrap((req) => engine.bulkUpdateSkus(req.user, readUpload(req).map((row) => {
+    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
+    return { sku_code: l.sku_code ?? l.sku ?? l.code, category: l.category, benchmark_rate: l.benchmark_rate };
+  }))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));
   r.put('/staff/cities/:name', staff, wrap((req) => engine.updateCity(req.user, req.params.name, req.body || {}))); // FR-45
   r.get('/admin/settings', staff, wrap((req) => ({ my_cities: engine.userCities(req.user), settings: publicSettings(engine.settings(), req.user.role === 'ADMIN' ? null : engine.userCities(req.user)), admin_emails: cfg.adminEmails, staff_domains: cfg.staffDomains, store: store.kind, demo_mode: cfg.demoMode, otp_dev_echo: cfg.otpDevEcho })));

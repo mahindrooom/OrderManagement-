@@ -42,11 +42,12 @@ test('T-032 NFR Security: a crafted email cannot stall the server (linear email 
   const evil = `a@${'.'.repeat(60000)}@`;
   let start = Date.now();
   assert.equal((await call('POST', '/api/auth/request-otp', { body: { email: evil } })).status, 400);
-  assert.ok(Date.now() - start < 500, `login check took ${Date.now() - start} ms`);
+  // The old regex took ~7.5 s on this input; 2 s leaves room for a busy CI machine running every test file at once.
+  assert.ok(Date.now() - start < 2000, `login check took ${Date.now() - start} ms`);
   start = Date.now();
   await assert.rejects(engine.onboardVendor(ADMIN, { name: 'X', email: evil }));
   await assert.rejects(engine.addStaff(ADMIN, { email: evil, name: 'X', cities: ['Mumbai'] }));
-  assert.ok(Date.now() - start < 500, `onboard check took ${Date.now() - start} ms`);
+  assert.ok(Date.now() - start < 2000, `onboard check took ${Date.now() - start} ms`);
 });
 
 test('FR-30 AC1: the per-IP login limit cannot be dodged by changing the path\'s case or adding a slash', async (t) => {

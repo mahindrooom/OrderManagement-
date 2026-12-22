@@ -200,3 +200,12 @@ test('FR-46 AC3: each app open renews a 30-day login; switching the supplier off
   assert.equal((await me(renewed)).status, 401, 'switched back on -> old login stays ended');
   assert.equal((await login(idToken())).status, 200, 'a fresh sign-in works');
 });
+
+test('FR-03 (T-025 prep): pages send the Referrer-Policy Google recommends for the sign-in button, and no Cross-Origin-Opener-Policy that would blank its popup', async (t) => {
+  const { base } = await boot(t);
+  for (const url of [`${base}/health`, base.replace(/\/api$/, '/')]) {
+    const res = await fetch(url);
+    assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', url);
+    assert.equal(res.headers.get('cross-origin-opener-policy'), null, url);
+  }
+});

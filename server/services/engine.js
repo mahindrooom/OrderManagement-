@@ -747,6 +747,53 @@ export class Engine {
     });
   }
 
+  /** FR-51: update category and/or benchmark rate of existing SKUs from one CSV; blank cell = unchanged; any bad row -> nothing changes. */
+  bulkUpdateSkus(actor, rows) {
+    return this.mutate(async () => {
+      const has = (col) => rows.some((r) => r[col] !== undefined);
+      if (!rows.length) throw bad('The file has no rows');
+      if (!has('category') && !has('benchmark_rate')) throw bad('The file needs a category or benchmark_rate column (with sku_code)');
+      const errors = [];
+      const seen = new Set();
+      const plan = rows.map((r, i) => {
+        const line = i + 2;
+        const code = String(r.sku_code || '').trim().toUpperCase();
+        const prev = this.store.get('skus', code);
+        const category = String(r.category ?? '').trim();
+        const rate = String(r.benchmark_rate ?? '').trim();
+        if (!code) errors.push(`Line ${line}: sku_code is empty`);
+        else if (seen.has(code)) errors.push(`Line ${line}: ${code} appears twice`);
+        else if (!prev) errors.push(`Line ${line}: unknown SKU code ${code}`);
+        seen.add(code);
+        if (category.length > 60) errors.push(`Line ${line}: category is over 60 characters`);
+        if (rate && !(Number.isFinite(Number(rate)) && Number(rate) >= 0)) errors.push(`Line ${line}: benchmark_rate "${rate}" is not a number of 0 or more`);
+        return { prev, category, rate };
+      });
+      if (errors.length) throw bad(`Nothing updated. Fix these rows: ${errors.join('; ')}`);
+      const at = this.iso();
+      const changed = plan
+        .map(({ prev, category, rate }) => ({ ...prev, category: category || prev.category, benchmark_rate: rate ? round2(Number(rate)) : prev.benchmark_rate }))
+        .filter((s, i) => s.category !== plan[i].prev.category || s.benchmark_rate !== plan[i].prev.benchmark_rate)
+        .map((s) => ({ ...s, updated_at: at }));
+      await this.store.putMany('skus', changed);
+      // FR-51 AC3: tonight's lines show the new category; their cut-off stays as set at upload.
+      const cat = new Map(changed.map((s) => [s.sku_code, s.category]));
+      for (const indent of this.activeIndents()) {
+        let touched = false;
+        for (const line of indent.items) {
+          const c = line.components.map((x) => cat.get(x.sku_code)).find(Boolean);
+          if (c && line.category !== c) {
+            line.category = c;
+            touched = true;
+          }
+        }
+        if (touched) await this.store.put('indents', indent);
+      }
+      await this.audit(actor, 'SKU_BULK_UPDATED', { title: `SKU master updated from CSV: ${changed.length} changed`, message: `${rows.length} rows read`, data: { rows: rows.length, updated: changed.length, codes: changed.map((s) => s.sku_code).slice(0, 200) }, city: '*' });
+      return { rows: rows.length, updated: changed.length, unchanged: rows.length - changed.length };
+    });
+  }
+
   /** FR-29: onboard/update suppliers + catalogues from one CSV; any bad row -> nothing changes. */
   importVendors(actor, rows) {
     return this.mutate(async () => {

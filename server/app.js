@@ -36,7 +36,7 @@ export async function createApp(cfg, { clock, log = console, fetchJwks, sendPush
   app.set('trust proxy', cfg.trustProxy);
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin'); // Google's recommendation for the Sign In With Google script (T-025)
     res.setHeader('X-Frame-Options', 'DENY'); // no clickjacking of the login page
     res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
     if (cfg.isProd) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
