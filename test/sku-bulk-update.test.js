@@ -88,3 +88,29 @@ test('FR-51 AC3: tonight\'s line shows the new category but keeps its cut-off; t
   assert.match(next.items[0].closes_at, /T22:30:00/, '04:00 IST = 22:30 UTC');
   assert.equal(next.items[0].target_rate, 40, 'benchmark rate is the default target rate');
 });
+
+test('FR-51 AC1/AC2 (QA T-030): "SKU Code" / "Benchmark Rate" headers work, blank rows are skipped, and only plain numbers are rates', async (t) => {
+  const { engine, upload } = await boot(t);
+  const r = await upload('SKU Code,Category,Benchmark Rate\nR-A,Leafy,40\n,,\n,,\n');
+  assert.deepEqual(r.json, { rows: 1, updated: 1, unchanged: 0 });
+  assert.equal(engine.store.get('skus', 'R-A').benchmark_rate, 40, 'the rate column is not silently ignored');
+  const bad = await upload('sku_code,benchmark_rate\nR-A,0x10\n,\nR-B,1e2\n');
+  assert.equal(bad.status, 400);
+  assert.ok(bad.json.error.includes('Line 2: benchmark_rate "0x10"') && bad.json.error.includes('Line 4: benchmark_rate "1e2"'), bad.json.error);
+});
+
+test('FR-51 AC3 (QA T-030): a merged line keeps the category an upload would give it (its first SKU code)', async (t) => {
+  const { engine, upload } = await boot(t);
+  await engine.importSkus(ADMIN, [{ sku_code: 'R-A2', item_name: 'Spinach', unit: 'kg' }]);
+  await upload('sku_code,category\nR-A,Veg\nR-A2,Fruit\n');
+  const file = ['R-A', 'R-A2'].map((sku_code) => ({ sku_code, item_name: 'Spinach', unit: 'kg', required_qty: 10 }));
+  await engine.updateSettings(ADMIN, { cities: [{ name: 'Pune', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: 'h', rules: [] }] });
+  const indent = await engine.createIndent(ADMIN, { rows: validateIndentRows(file, engine.skuMap()).rows, city: 'Pune' });
+  const line = () => engine.store.get('indents', indent.id).items[0];
+  assert.equal(line().components.length, 2);
+  assert.equal(line().category, 'Veg');
+  await upload('sku_code,benchmark_rate\nR-A2,30\n');
+  assert.equal(line().category, 'Veg', 'a rate-only change on the second code leaves the category');
+  await upload('sku_code,category\nR-A,Leafy\n');
+  assert.equal(line().category, 'Leafy');
+});

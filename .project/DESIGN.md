@@ -17,9 +17,10 @@
 - `splitAwards(components, awards)` (allocation.js): smallest required first, ties in file order, awards in award order, on net (after releases) qty. Used by the staff board and the PO CSV.
 
 ### DS-003 CSV imports (products, suppliers)
-- Implements: FR-25, FR-29
-- `engine.importSkus` / `engine.importVendors`, written with `store.putMany` (one bulk write). Supplier import validates every row first; any error -> nothing written.
-- Routes: POST /api/admin/sku-master/import (admin), POST /api/staff/vendors/import (staff).
+- Implements: FR-25, FR-29, FR-51
+- `engine.importSkus` / `engine.importVendors` / `engine.bulkUpdateSkus`, written with `store.putMany` (one bulk write). Supplier import validates every row first; any error -> nothing written.
+- Routes: POST /api/admin/sku-master/import (admin), POST /api/admin/sku-master/bulk-update (admin), POST /api/staff/vendors/import (staff).
+- FR-51: category / benchmark rate only, all-or-nothing like the supplier import; a merged live line takes its first SKU code's category, as at upload.
 - Merged preview rows are rebuilt from `components` on publish: an API client cannot change a merged line's quantity.
 - FR-49: a new supplier row with no city gets the Sourcing user's city (`engine._ownCity`); a Sourcing user with no city cannot add rows.
 

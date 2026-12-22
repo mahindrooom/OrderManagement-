@@ -34,4 +34,5 @@
 - Tests name the requirement they prove: `FR-## AC#`; `test/trace.test.js` fails `npm test` when a PRD requirement or AC has no test naming it (T-023).
 
 ## Specs
+- Night runbook (draft, T-035): `.project/RUNBOOK.md`
 - BRD: `.project/specs/BRD.md`  PRD: `.project/specs/PRD.md` (FR-25..FR-30 added 2026-12-07)  Gap analysis: `GAP_ANALYSIS.md`

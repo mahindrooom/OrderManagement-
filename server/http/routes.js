@@ -195,9 +195,9 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
 
   // ---------------------------------------------------------------- admin
   r.post('/admin/sku-master/import', admin, upload.single('file'), wrap((req) => engine.importSkus(req.user, readUpload(req).map(normaliseKeys))));
-  // FR-51: lower-cased headers; sku_code also accepted as "sku" or "code"
+  // FR-51: headers in any case, with spaces or underscores; sku_code also accepted as "sku" or "code"
   r.post('/admin/sku-master/bulk-update', admin, upload.single('file'), wrap((req) => engine.bulkUpdateSkus(req.user, readUpload(req).map((row) => {
-    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
+    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase().replace(/\s+/g, '_'), v]));
     return { sku_code: l.sku_code ?? l.sku ?? l.code, category: l.category, benchmark_rate: l.benchmark_rate };
   }))));
   r.post('/admin/sku-master', admin, wrap((req) => engine.upsertSku(req.user, req.body || {})));

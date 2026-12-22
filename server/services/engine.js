@@ -755,18 +755,19 @@ export class Engine {
       if (!has('category') && !has('benchmark_rate')) throw bad('The file needs a category or benchmark_rate column (with sku_code)');
       const errors = [];
       const seen = new Set();
-      const plan = rows.map((r, i) => {
+      const plan = rows.flatMap((r, i) => {
         const line = i + 2;
         const code = String(r.sku_code || '').trim().toUpperCase();
         const prev = this.store.get('skus', code);
         const category = String(r.category ?? '').trim();
         const rate = String(r.benchmark_rate ?? '').trim();
+        if (!code && !category && !rate) return []; // blank row (Excel leaves them at the end)
         if (!code) errors.push(`Line ${line}: sku_code is empty`);
         else if (seen.has(code)) errors.push(`Line ${line}: ${code} appears twice`);
         else if (!prev) errors.push(`Line ${line}: unknown SKU code ${code}`);
         seen.add(code);
         if (category.length > 60) errors.push(`Line ${line}: category is over 60 characters`);
-        if (rate && !(Number.isFinite(Number(rate)) && Number(rate) >= 0)) errors.push(`Line ${line}: benchmark_rate "${rate}" is not a number of 0 or more`);
+        if (rate && !/^\d*\.?\d+$/.test(rate)) errors.push(`Line ${line}: benchmark_rate "${rate}" is not a number of 0 or more`);
         return { prev, category, rate };
       });
       if (errors.length) throw bad(`Nothing updated. Fix these rows: ${errors.join('; ')}`);
@@ -777,11 +778,12 @@ export class Engine {
         .map((s) => ({ ...s, updated_at: at }));
       await this.store.putMany('skus', changed);
       // FR-51 AC3: tonight's lines show the new category; their cut-off stays as set at upload.
-      const cat = new Map(changed.map((s) => [s.sku_code, s.category]));
+      const codes = new Set(changed.map((s) => s.sku_code));
       for (const indent of this.activeIndents()) {
         let touched = false;
         for (const line of indent.items) {
-          const c = line.components.map((x) => cat.get(x.sku_code)).find(Boolean);
+          if (!line.components.some((x) => codes.has(x.sku_code))) continue;
+          const c = this.store.get('skus', line.components[0].sku_code)?.category; // a merged line takes its first code's, as at upload
           if (c && line.category !== c) {
             line.category = c;
             touched = true;
@@ -789,8 +791,8 @@ export class Engine {
         }
         if (touched) await this.store.put('indents', indent);
       }
-      await this.audit(actor, 'SKU_BULK_UPDATED', { title: `SKU master updated from CSV: ${changed.length} changed`, message: `${rows.length} rows read`, data: { rows: rows.length, updated: changed.length, codes: changed.map((s) => s.sku_code).slice(0, 200) }, city: '*' });
-      return { rows: rows.length, updated: changed.length, unchanged: rows.length - changed.length };
+      await this.audit(actor, 'SKU_BULK_UPDATED', { title: `SKU master updated from CSV: ${changed.length} changed`, message: `${plan.length} rows read`, data: { rows: plan.length, updated: changed.length, codes: changed.map((s) => s.sku_code).slice(0, 200) }, city: '*' });
+      return { rows: plan.length, updated: changed.length, unchanged: plan.length - changed.length };
     });
   }
 
