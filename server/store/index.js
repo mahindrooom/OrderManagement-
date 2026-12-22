@@ -8,9 +8,13 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const COLLECTIONS = ['users', 'vendors', 'skus', 'indents', 'subscriptions', 'otps', 'meta', 'applications'];
 const AUDIT_CACHE = 500;
+// T-031 group commit: writes made inside store.collect() start at once but are awaited by its caller afterwards,
+// so the next change need not wait for this one's round trip, and one write can carry several changes.
+const group = new AsyncLocalStorage();
 
 class BaseStore {
   constructor() {
@@ -28,27 +32,43 @@ class BaseStore {
     for (const d of this.cache[col].values()) if (pred(d)) return d;
     return null;
   }
+  /** Run fn; its writes go into `writes` instead of being awaited one by one. The caller awaits Promise.all(writes). */
+  collect(writes, fn) {
+    return group.run(writes, async () => {
+      try {
+        return await fn();
+      } finally {
+        writes.closed = true; // writes from timers fn started are awaited by their own callers again
+      }
+    });
+  }
+  _durable(p) {
+    const g = group.getStore();
+    if (!g || g.closed) return p;
+    p.catch(() => {}); // the group's caller sees the failure
+    g.push(p);
+  }
   async put(col, doc) {
     if (!doc?.id) throw new Error(`put(${col}) requires doc.id`);
     this.cache[col].set(doc.id, doc);
-    await this._persist(col, doc);
+    await this._durable(this._persist(col, doc));
     return doc;
   }
   /** Many docs in one write (1,700-row product imports would take minutes one by one on Atlas). */
   async putMany(col, docs) {
     for (const d of docs) this.cache[col].set(d.id, d);
-    if (docs.length) await this._persistMany(col, docs);
+    if (docs.length) await this._durable(this._persistMany(col, docs));
   }
   async remove(col, id) {
     this.cache[col].delete(id);
-    await this._delete(col, id);
+    await this._durable(this._delete(col, id));
   }
   async appendAudit(entry) {
     // Monotonic sequence: exact ordering even when two entries share a millisecond.
     entry.seq = ++this.auditSeq;
     this.recentAudit.push(entry);
     if (this.recentAudit.length > AUDIT_CACHE) this.recentAudit.shift();
-    await this._appendAudit(entry);
+    await this._durable(this._appendAudit(entry));
   }
 }
 
@@ -154,11 +174,33 @@ class MongoStore extends BaseStore {
     this.auditSeq = recent.reduce((m, a) => Math.max(m, a.seq || 0), 0);
     this.recentAudit = recent.reverse().map(({ _id, ...d }) => d);
   }
+  // T-031: one write in flight per record. Changes made meanwhile ride on the next write, which sends the
+  // latest copy when it starts, so writes never land out of order and a burst of quotes is a few writes.
   _persist(col, doc) {
-    return this.db.collection(col).replaceOne({ _id: doc.id }, { ...doc, _id: doc.id }, { upsert: true });
+    const key = `${col}|${doc.id}`;
+    const w = (this.writing ||= new Map()).get(key);
+    if (w?.waiting) return w.waiting; // not sent yet: it will carry this change
+    const entry = { waiting: null, sending: null };
+    entry.waiting = Promise.resolve(w?.sending)
+      .catch(() => {})
+      .then(() => {
+        entry.waiting = null;
+        const latest = this.cache[col].get(doc.id);
+        if (!latest) return null; // removed meanwhile
+        return (entry.sending = this.db.collection(col).replaceOne({ _id: doc.id }, { ...latest, _id: doc.id }, { upsert: true }));
+      });
+    this.writing.set(key, entry);
+    entry.waiting
+      .catch(() => {})
+      .then(() => entry.sending?.catch(() => {}))
+      .then(() => this.writing.get(key) === entry && this.writing.delete(key));
+    return entry.waiting;
   }
   _delete(col, id) {
-    return this.db.collection(col).deleteOne({ _id: id });
+    const w = this.writing?.get(`${col}|${id}`);
+    return Promise.resolve(w?.waiting || w?.sending)
+      .catch(() => {})
+      .then(() => this.db.collection(col).deleteOne({ _id: id }));
   }
   _persistMany(col, docs) {
     return this.db.collection(col).bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d.id }, replacement: { ...d, _id: d.id }, upsert: true } })));

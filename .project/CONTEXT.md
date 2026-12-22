@@ -25,6 +25,7 @@
 - Run: `npm start` (reads .env)
 - Test: `npm test` (set SKIP_MONGO_TEST=1 to skip the MongoDB variant)
 - Browser test (T-022): `npm --prefix client run build` then `npm run test:browser` (Playwright; Edge on Windows)
+- Load test (T-031): `npm run test:load` (~6 min, not in CI): 300 suppliers, 3 cities, kill -9 mid-night, 05:00 cut-off; prints PASS/FAIL per NFR
 - CI: `.github/workflows/test.yml` runs npm test + client build on every push/PR; Render set to deploy main only when it passes (dashboard confirmed 2026-12-18; red-commit proof waived, check on first real red commit, T-021)
 
 ## Constraints & conventions

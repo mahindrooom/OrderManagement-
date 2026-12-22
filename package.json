@@ -14,7 +14,8 @@
     "dev:client": "npm --prefix client run dev",
     "build": "npm install && npm --prefix client install --include=dev && npm --prefix client run build",
     "test": "node --test \"test/**/*.test.js\"",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:load": "node test/load/run.mjs"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",

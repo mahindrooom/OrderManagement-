@@ -113,3 +113,8 @@
 - Decision: keep building and testing on Render (free plan, CI-gated auto-deploy). Before go-live, move to EC2 once (T-027): HTTPS on a Pluckk domain, one app process kept running and restarted on reboot, TRUST_PROXY measured for EC2's proxy setup, uptime alert, backups restorable, and a repeatable deploy of a CI-green commit so later fixes are still easy to ship.
 - Google sign-in (T-025) must then also list the EC2 site address as an allowed origin; Web Push and the installed app follow the new address (suppliers re-open the app once).
 - Supersedes: D-003's "switch Render to a paid plan" path. Affects: T-025, T-027, T-031, NFR Availability, NFR Persistence
+
+## D-017 Group commit and scoped screen updates (T-031 load test) - 2026-12-22 - Accepted
+- Context: T-031 at 2x suppliers (300, ~150 quotes/s) missed the 2 s latency: each quote rewrote the whole indent in MongoDB before the next could start, and every change rebuilt all 303 screens.
+- Decision: changes still run one at a time in memory, but their writes are awaited after the queue moves on (group commit); MongoDB keeps one write in flight per record, and the next write sends the latest copy. The caller (the HTTP reply) still waits until its write is saved. A quote before cut-off redraws only its city's staff screens and the quoting supplier's (FR-41: no rival data on supplier screens before cut-off); every other change redraws all screens as before.
+- Affects: NFR Latency, NFR Persistence, DS (engine queue, store), server/store/index.js, server/services/engine.js, server/realtime.js

@@ -23,28 +23,46 @@ export function attachRealtime(httpServer, { engine, auth, notifier, corsOrigin 
     if (!u) return socket.disconnect(true); // token expired or user deactivated: stop the live feed
     return u.role === 'VENDOR' ? vendorBoard(engine, u, socket.handshake.auth?.city) : staffBoard(engine, u, socket.handshake.auth?.city);
   };
+  const emitBoard = (socket) => {
+    const b = boardFor(socket);
+    if (!b) return;
+    socket.data.city = b.city; // the city this screen shows, for scoped publishes
+    socket.emit('board', b);
+  };
   io.on('connection', (socket) => {
     const u = socket.data.user;
     if (u.role === 'VENDOR') socket.join(`vendor:${u.vendor_id}`); // staff alerts are routed by current cities in notifier.staff
-    const first = boardFor(socket);
-    if (first) socket.emit('board', first);
+    emitBoard(socket);
     // Clients ask for a fresh copy after waking from background (mobile browsers drop sockets).
     let lastRefresh = 0;
     socket.on('refresh', () => {
       if (Date.now() - lastRefresh < 1000) return; // T-032: one rebuild per second per socket
       lastRefresh = Date.now();
-      const b = boardFor(socket);
-      if (b) socket.emit('board', b);
+      emitBoard(socket);
     });
   });
 
   // Coalesce bursts of changes into one publish (~<150 ms, well under the 2 s NFR).
+  // T-031: a change scoped to { city, vendors } rebuilds only that city's staff screens and those suppliers' screens.
   let timer = null;
+  let due = null; // null | { all: true } | { cities: Set, vendors: Set }
   const publish = () => {
+    const d = due;
     timer = null;
-    for (const socket of io.sockets.sockets.values()) socket.emit('board', boardFor(socket));
+    due = null;
+    for (const socket of io.sockets.sockets.values()) {
+      const u = socket.data.user;
+      if (!d.all && (u.role === 'VENDOR' ? !d.vendors.has(u.vendor_id) : !d.cities.has(String(socket.data.city || '').toLowerCase()))) continue;
+      emitBoard(socket);
+    }
   };
-  engine.onChange(() => {
+  engine.onChange((scope) => {
+    if (!scope) due = { all: true };
+    else if (!due?.all) {
+      due ||= { cities: new Set(), vendors: new Set() };
+      due.cities.add(String(scope.city).toLowerCase());
+      for (const v of scope.vendors || []) due.vendors.add(v);
+    }
     if (!timer) timer = setTimeout(publish, 120);
   });
 

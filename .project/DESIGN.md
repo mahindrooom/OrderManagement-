@@ -2,7 +2,7 @@
 <!-- Cap: 250 lines. Each DS-### traces to FR IDs. Change only via a D-### decision. -->
 
 ## Architecture (as built)
-- One Node server (Express + Socket.io), single instance; all state changes go through `server/services/engine.js` (queue-serialised, audited); read models per role in `server/services/views.js`. Store: MongoDB or JSON file behind `server/store/index.js`.
+- One Node server (Express + Socket.io), single instance; all state changes go through `server/services/engine.js` (queue-serialised, audited; writes group-committed, the reply waits for its write, D-017); read models per role in `server/services/views.js`. Store: MongoDB or JSON file behind `server/store/index.js`.
 
 ### DS-001 Product identity = name + unit
 - Implements: FR-26, FR-27

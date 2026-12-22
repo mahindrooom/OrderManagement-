@@ -110,10 +110,10 @@ export class Engine {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
-  _changed() {
+  _changed(scope) {
     for (const fn of this.listeners) {
       try {
-        fn();
+        fn(scope);
       } catch (e) {
         this.log.error('[engine] listener failed', e);
       }
@@ -145,10 +145,29 @@ export class Engine {
     return this._groups;
   }
   /** FR-26: a supplier carries a line if any of its codes shares a name+unit group with their catalogue. */
+  /** T-031: a supplier's catalogue groups, built once per supplier record and SKU master (both are replaced, never edited, on change). */
+  _catalogue(vendor) {
+    const g = this.skuGroups();
+    let mine = this._carries?.get(vendor);
+    if (mine?.g !== g) (this._carries ||= new WeakMap()).set(vendor, (mine = { g, set: new Set((vendor.supplied_skus || []).map((c) => g.get(c) || c)) }));
+    return mine.set;
+  }
   carries(vendor, item) {
     const g = this.skuGroups();
-    const mine = new Set((vendor.supplied_skus || []).map((c) => g.get(c) || c));
+    const mine = this._catalogue(vendor);
     return (item.components || [item]).some((c) => mine.has(g.get(c.sku_code) || c.sku_code));
+  }
+  /** T-031: catalogVendorsFor(item, { city }) for every line of a board: one pass over suppliers, then a lookup per line (same order). */
+  catalogLookup(city) {
+    const g = this.skuGroups();
+    const byGroup = new Map();
+    const pos = new Map();
+    for (const v of this.vendors()) {
+      if (v.active === false || !this.vendorServesCity(v, city)) continue;
+      pos.set(v, pos.size);
+      for (const k of this._catalogue(v)) (byGroup.get(k) ?? byGroup.set(k, []).get(k)).push(v);
+    }
+    return (item) => [...new Set((item.components || [item]).flatMap((c) => byGroup.get(g.get(c.sku_code) || c.sku_code) || []))].sort((a, b) => pos.get(a) - pos.get(b));
   }
   ratingOf = (vendorId) => compositeRating(this.vendor(vendorId)?.ratings, this.settings().rating_weights);
 
@@ -205,12 +224,28 @@ export class Engine {
     return entry;
   }
 
+  /** A change. `fn` may narrow `scope` ({ city, vendors }) to the screens it touches (T-031); untouched = every screen. */
   mutate(fn) {
-    return this.queue.run(async () => {
-      const result = await fn();
-      this._changed();
-      return result;
-    });
+    const writes = []; // T-031 group commit: the next change starts while this one's writes are in flight
+    return this.queue
+      .run(() =>
+        this.store.collect(writes, async () => {
+          const scope = {};
+          const result = await fn(scope);
+          this._changed(scope.city ? scope : null);
+          return result;
+        }),
+      )
+      .then(
+        async (result) => {
+          await Promise.all(writes); // saved before the caller answers (NFR Persistence)
+          return result;
+        },
+        async (e) => {
+          await Promise.allSettled(writes);
+          throw e;
+        },
+      );
   }
 
   // ------------------------------------------------------------------ window state
@@ -901,10 +936,11 @@ export class Engine {
   }
 
   submitQuote(actor, { indent_id, sku_code, rate, qty }) {
-    return this.mutate(async () => {
+    return this.mutate(async (scope) => {
       const vendor = this.vendor(actor.vendor_id);
       if (!vendor || vendor.active === false) throw forbidden('Supplier account is not active');
       const indent = this._requireIndent(actor, indent_id);
+      Object.assign(scope, { city: indent.city, vendors: [vendor.id] }); // T-031: before cut-off a quote changes only its city's staff screens and the supplier's own (FR-41)
       const item = this._item(indent, String(sku_code || '').toUpperCase());
       this._ensureItemOpen(item);
       if (!item.matched || !this.carries(vendor, item) || !this.vendorServesCity(vendor, indent.city))

@@ -28,9 +28,10 @@ export function staffBoard(engine, user, city) {
   if (!indent) return { ...scope, indent: null, settings: publicSettings(s, mine), server_time: engine.iso() };
   const vendorsById = new Map(engine.vendors().map((v) => [v.id, v]));
   const contacts = new Map(); // FR-33: suppliers who carry at least one line, for direct WhatsApp
+  const carriersOf = engine.catalogLookup(indent.city); // T-031
   const items = indent.items.map((item) => {
     const d = engine.deriveItem(indent, item);
-    const carriers = engine.catalogVendorsFor(item, { city: indent.city });
+    const carriers = carriersOf(item);
     for (const v of carriers) contacts.set(v.id, { id: v.id, name: v.name, phone: v.phone || '' });
     const provisional = new Map(d.lines.map((l) => [l.quote.id, l]));
     const quotes = item.quotes
@@ -192,9 +193,10 @@ export function indentKpis(engine, indent) {
   }
   const catalogueVendors = new Set();
   const quotingVendors = new Set();
+  const carriersOf = engine.catalogLookup(indent.city); // T-031
   for (const item of indent.items) {
     if (!item.matched) continue;
-    for (const v of engine.catalogVendorsFor(item, { city: indent.city })) catalogueVendors.add(v.id);
+    for (const v of carriersOf(item)) catalogueVendors.add(v.id);
     for (const q of item.quotes) quotingVendors.add(q.vendor_id);
   }
   const sum = summarise(engine, indent);
