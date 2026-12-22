@@ -54,9 +54,9 @@
 | Q | Decision needed | Today | Blocks | Status |
 |---|---|---|---|---|
 | Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Free plan; sleeps after ~15 min idle and can miss a cut-off | M1 | open |
-| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Pune and Bangalore have no delivery hub yet | M1, M3 | open |
+| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Pune and Bangalore have no delivery hub yet. Owner 2026-12-22: leaning to all three cities; to confirm with seniors before go-live | M1, M3 | open |
 | Q-3 | Real cut-off and arrival times per city and product group | Test rules (R-1110 04:00, R-1101 04:30, rest 05:00) | M1 | open |
-| Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Nobody named | M3 | open |
+| Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Owner 2026-12-22: each city's own Sourcing person uploads that city's indent. Still open: names per city, who reviews Round 2, backups | M3 | open |
 | Q-5 | vendorportal@ mailbox CC'd on vendor-creation and GRN emails; 2-3 samples of each; sender address | Not set up | M2 | open |
 | Q-6 | Zoho form field list or one test submission | Vendor ticks "I have submitted" | M2 | open |
 | Q-7 | Rate ceiling, release penalty, Round 2 auto-accept, max share per supplier | Flag only; record only; manual accept; none (launch with these unless decided) | - | open |
