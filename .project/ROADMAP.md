@@ -20,9 +20,9 @@
 | ID | Milestone | Exit gate | Target |
 |---|---|---|---|
 | M0 | Safety net | Every push runs all tests in CI; Render deploys only green commits; open review tasks pass QA | Wed 23 Dec 2026 |
-| M1 | Production setup | Google sign-in live, secrets changed, demo logins off, always-on host, monitored, backups restorable | Thu 24 Dec 2026 |
+| M1 | Production setup | Google sign-in live, secrets changed, demo logins off (always-on host moved to M3: EC2, D-016) | Thu 24 Dec 2026 |
 | M2 | Final features | Zoho, supplier-email and GRN intake built with tests; SKU bulk update; CI green | Thu 31 Dec 2026 |
-| M3 | Launch readiness | Load/timing/security tests pass; real phones get alerts; every launch supplier has signed in once; runbook and baseline ready | Tue 5 Jan 2027 |
+| M3 | Launch readiness | App moved to EC2 with HTTPS, monitored, backups restorable (D-016); load/timing/security tests pass; real phones get alerts; every launch supplier has signed in once; runbook and baseline ready | Tue 5 Jan 2027 |
 | M4 | Go-live | First live indent awarded and PO exported; week-1 daily review | Wed 6 Jan 2027 |
 
 ## Work items
@@ -34,7 +34,7 @@
 | T-024 | M0 | QA sign-off of T-004, T-013, T-019, T-020 (spec-qa-auditor) | Auditor report: no FAIL, no blocking drift | - |
 | T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | Om |
 | T-026 | M1 | Change the exposed Atlas password and JWT_SECRET; empty DEMO_LOGINS | Live login page shows no demo buttons; an old token is refused | Om |
-| T-027 | M1 | Always-on hosting, uptime alert on /api/health, Atlas backup or nightly export (B5) | One backup restored into a scratch database | Q-1 |
+| T-027 | M3 | Move to EC2 (D-016): HTTPS on a Pluckk domain, one process restarted on reboot, TRUST_PROXY measured, repeatable deploy of a CI-green commit, uptime alert on /api/health, backup restorable | Live URL on EC2 passes the night test; one backup restored into a scratch database | EC2 access, domain |
 | T-028 | M1 | City settings: "Mumbai" name, delivery hubs, real cut-off times per product group | Live Settings match Q-3; timing tests green | Q-2, Q-3 |
 | T-029 | M2 | Z1: Zoho onboarding form webhook creates the pending application (no bank/KYC fields) | FR-34 tests with a recorded Zoho payload; wrong secret refused | Q-6 |
 | T-015 | M2 | W1: new suppliers from the WMS vendor-creation emails via vendorportal@ + Apps Script | Tests replay the sample emails; unreadable email lands in "needs a look" | Q-5 |
@@ -53,11 +53,11 @@
 ## Owner decisions
 | Q | Decision needed | Today | Blocks | Status |
 |---|---|---|---|---|
-| Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Free plan; sleeps after ~15 min idle and can miss a cut-off | M1 | open |
+| Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Owner 2026-12-22: no; production goes on Pluckk's EC2 once everything is ready (D-016) | M3 | answered |
 | Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Pune and Bangalore have no delivery hub yet. Owner 2026-12-22: leaning to all three cities; to confirm with seniors before go-live | M1, M3 | open |
 | Q-3 | Real cut-off and arrival times per city and product group | Test rules (R-1110 04:00, R-1101 04:30, rest 05:00) | M1 | open |
 | Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Owner 2026-12-22: each city's own Sourcing person uploads that city's indent. Still open: names per city, who reviews Round 2, backups | M3 | open |
-| Q-5 | vendorportal@ mailbox CC'd on vendor-creation and GRN emails; 2-3 samples of each; sender address | Not set up | M2 | open |
+| Q-5 | vendorportal@ mailbox CC'd on vendor-creation and GRN emails; 2-3 samples of each; sender address | Not set up; owner 2026-12-22: mailbox not created yet, will tell | M2 | open |
 | Q-6 | Zoho form field list or one test submission | Vendor ticks "I have submitted" | M2 | open |
 | Q-7 | Rate ceiling, release penalty, Round 2 auto-accept, max share per supplier | Flag only; record only; manual accept; none (launch with these unless decided) | - | open |
 | Q-8 | Target rates in the nightly file | None; "Cost vs target" stays blank | - | open |
@@ -80,7 +80,8 @@
 | No pilot: the first real night is launch night | Automated night test (T-022), load test (T-031), every supplier signed in before launch (T-034), WhatsApp fallback in week 1 (T-036) |
 | Suppliers don't open the app at 4-5 AM | Each supplier gets the test alert before launch (T-034); SOS and WhatsApp buttons |
 | Lock-screen alerts fail on real phones | Real-phone check (T-033): the one thing tests cannot prove |
-| Server asleep or down at a cut-off | Always-on plan (Q-1) and uptime alert (T-027); late lines are awarded on wake |
+| Server asleep or down at a cut-off | Production on EC2, always on (D-016), uptime alert (T-027); late lines are awarded on wake |
+| Moving hosts late (EC2) breaks something only seen there | Move by end of M3, not on launch eve; run the browser night test against the EC2 URL; keep Render as fallback until week 1 ends |
 | Supplier's Google email differs from the one on file | Sign-in once before launch (T-034) |
 | No baseline, so KPIs can't be judged | Baseline before launch (T-037) |
 | Email format changes break W1/W2 | Unreadable emails go to "needs a look"; IT warns before changes |

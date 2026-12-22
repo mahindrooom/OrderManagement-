@@ -29,7 +29,7 @@
 | T-024 | QA sign-off of T-004, T-013, T-019, T-020 | D-012 | claude | done |
 | T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | todo |
 | T-026 | Change Atlas password + JWT_SECRET; empty DEMO_LOGINS | FR-31, D-006, NFR Security | Om | todo |
-| T-027 | Always-on host, uptime alert, backups restorable (Q-1) | NFR Availability, NFR Persistence, D-003 | - | todo |
+| T-027 | Move to EC2: HTTPS, one process, TRUST_PROXY, CI-green deploy, uptime alert, backups (D-016) | NFR Availability, NFR Persistence, D-016 | - | todo |
 | T-028 | City settings: names, hubs, real cut-offs (Q-2, Q-3) | FR-24, FR-37, FR-45 | - | todo |
 | T-029 | Z1: Zoho form webhook creates the pending application (Q-6) | FR-34, D-008 | - | todo |
 | T-030 | B4: bulk SKU master update by CSV | FR-04, FR-25 | - | todo |

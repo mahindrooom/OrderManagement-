@@ -107,3 +107,9 @@
 - Owner 2026-12-21: SKU master = fruits and vegetables only (no FMCG). Active = WMS merchandising_category 1-5 (fruit, vegetables, exotic fruit, exotic veg/herbs/mushrooms/hydroponic, organic), minus 6 non-fresh (2 frozen berry packs, 2 jaggery, mango puree, tropical fruit salad), plus 6 fresh items filed under category 12 (fennel, jalapeno, 4 hydroponic). The WMS fnv_fmcg_name column was not used: it mislabels many items. Live: 536 active, 1,124 switched off (kept). Cut/prepped produce (category 9, 15) switched off. Snapshot: data/sku_master_live_2026-12-21.csv (git-ignored).
 - Owner 2026-12-21: indent uploads leave out rows whose SKU is switched off (FR-06): the preview counts them and names them in a warning. Codes not in the master at all are still added as new SKUs (active); owner 2026-12-21: keep it that way (switch off any non-F&V newcomer in Admin).
 - Affects: FR-06, FR-25, T-030
+
+## D-016 Production runs on Pluckk's AWS EC2; Render stays the test site - 2026-12-22 - Accepted
+- Context: owner 2026-12-22 (Q-1): no paid Render plan; the company EC2 instance hosts production, moved there only once everything is ready, because changes are harder to ship there.
+- Decision: keep building and testing on Render (free plan, CI-gated auto-deploy). Before go-live, move to EC2 once (T-027): HTTPS on a Pluckk domain, one app process kept running and restarted on reboot, TRUST_PROXY measured for EC2's proxy setup, uptime alert, backups restorable, and a repeatable deploy of a CI-green commit so later fixes are still easy to ship.
+- Google sign-in (T-025) must then also list the EC2 site address as an allowed origin; Web Push and the installed app follow the new address (suppliers re-open the app once).
+- Supersedes: D-003's "switch Render to a paid plan" path. Affects: T-025, T-027, T-031, NFR Availability, NFR Persistence
