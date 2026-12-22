@@ -65,7 +65,7 @@ Interfaces
 - Stack: Node.js + Express 5 + Socket.io; React 19 + Vite + Tailwind v4; PWA (manifest + service worker); hosted on Render.
 Non-functional requirements
 | Area | Requirement |
-| Latency | A quote, award or release reaches every open vendor screen in under 2 s |
+| Latency | In under 2 s: a quote reaches its city's staff screens and the quoting supplier's own screen (other suppliers see no rival quote before cut-off, FR-41); an award or release reaches every open screen that shows that line (D-017) |
 | Time | All windows and timestamps run on IST; 5:00 AM close fires within 2 minutes of 05:00 IST |
 | Persistence | No state is lost on refresh, redeploy or instance sleep — MongoDB Atlas is mandatory in production (Render's disk is ephemeral) |
 | Availability | Service must be awake 12:00–06:00 AM IST; Render free tier sleeps after 15 min and cold-starts in 30–50 s, so a paid or always-on plan is needed |

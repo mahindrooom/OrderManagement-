@@ -15,6 +15,12 @@ const AUDIT_CACHE = 500;
 // T-031 group commit: writes made inside store.collect() start at once but are awaited by its caller afterwards,
 // so the next change need not wait for this one's round trip, and one write can carry several changes.
 const group = new AsyncLocalStorage();
+/** Run fn once the current change is saved (pushes, alerts, screen updates); dropped if the save fails. Outside a change: now. */
+export function afterSave(fn) {
+  const g = group.getStore();
+  if (g && !g.closed) g.after.push(fn);
+  else fn();
+}
 
 class BaseStore {
   constructor() {
@@ -34,6 +40,7 @@ class BaseStore {
   }
   /** Run fn; its writes go into `writes` instead of being awaited one by one. The caller awaits Promise.all(writes). */
   collect(writes, fn) {
+    writes.after = [];
     return group.run(writes, async () => {
       try {
         return await fn();
@@ -68,7 +75,10 @@ class BaseStore {
     entry.seq = ++this.auditSeq;
     this.recentAudit.push(entry);
     if (this.recentAudit.length > AUDIT_CACHE) this.recentAudit.shift();
-    await this._durable(this._appendAudit(entry));
+    // An audit entry is written only after the changes it describes (earlier writes of the same change) are saved.
+    const g = group.getStore();
+    const before = g && !g.closed ? Promise.all(g.slice()) : null;
+    await this._durable(before ? before.then(() => this._appendAudit(entry)) : this._appendAudit(entry));
   }
 }
 
@@ -196,14 +206,27 @@ class MongoStore extends BaseStore {
       .then(() => this.writing.get(key) === entry && this.writing.delete(key));
     return entry.waiting;
   }
+  /** Run write() after any pending write of these records; later writes of them wait for it (QA T-031 P2/P3). */
+  _inOrder(col, ids, write) {
+    const map = (this.writing ||= new Map());
+    const keys = ids.map((id) => `${col}|${id}`);
+    const prior = keys.map((k) => map.get(k)).flatMap((w) => (w ? [w.waiting || w.sending] : []));
+    const p = Promise.allSettled(prior).then(write);
+    for (const k of keys) {
+      const entry = { waiting: null, sending: p };
+      map.set(k, entry);
+      p.catch(() => {}).then(() => map.get(k) === entry && map.delete(k));
+    }
+    return p;
+  }
   _delete(col, id) {
-    const w = this.writing?.get(`${col}|${id}`);
-    return Promise.resolve(w?.waiting || w?.sending)
-      .catch(() => {})
-      .then(() => this.db.collection(col).deleteOne({ _id: id }));
+    return this._inOrder(col, [id], () => this.db.collection(col).deleteOne({ _id: id }));
   }
   _persistMany(col, docs) {
-    return this.db.collection(col).bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d.id }, replacement: { ...d, _id: d.id }, upsert: true } })));
+    return this._inOrder(col, docs.map((d) => d.id), () => {
+      const live = docs.map((d) => this.cache[col].get(d.id)).filter(Boolean); // latest copies; skip any removed meanwhile
+      return live.length ? this.db.collection(col).bulkWrite(live.map((d) => ({ replaceOne: { filter: { _id: d.id }, replacement: { ...d, _id: d.id }, upsert: true } }))) : null;
+    });
   }
   _appendAudit(entry) {
     return this.auditCol.insertOne({ ...entry, _id: entry.id });

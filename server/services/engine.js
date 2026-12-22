@@ -1,6 +1,7 @@
 // Procurement engine: the only place that changes indents, quotes, awards and Round 2.
 // Every mutation runs through one queue (no interleaving between two requests), persists
 // before returning, writes an audit entry, and then publishes fresh role-filtered views.
+// D-017: writes are awaited after the queue moves on (group commit); alerts and screen updates wait for the save.
 //
 // Each indent belongs to a city. Each line (SKU) has its own bidding cut-off and arrival time,
 // resolved from Settings → Cities (city default, or a rule for that SKU / SKU prefix / category).
@@ -232,13 +233,20 @@ export class Engine {
         this.store.collect(writes, async () => {
           const scope = {};
           const result = await fn(scope);
-          this._changed(scope.city ? scope : null);
+          writes.after.push(() => this._changed(scope.city ? scope : null));
           return result;
         }),
       )
       .then(
         async (result) => {
           await Promise.all(writes); // saved before the caller answers (NFR Persistence)
+          for (const fn of writes.after) {
+            try {
+              fn(); // alerts, pushes and screen updates: only once saved
+            } catch (e) {
+              this.log.error('[engine] after-save step failed', e);
+            }
+          }
           return result;
         },
         async (e) => {

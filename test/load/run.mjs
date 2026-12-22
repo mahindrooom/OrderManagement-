@@ -79,7 +79,7 @@ try {
   await killServer('SIGTERM');
 
   // Phase 1: the night. Server clock now 04:57:00 IST; 300 suppliers and 3 desks connect and quote at once.
-  offset = IST('04:57') - Date.now();
+  offset = IST('04:56') - Date.now();
   await startServer();
   const staff = {};
   for (const c of CITIES) {
@@ -188,6 +188,35 @@ try {
   }
   check('NFR Persistence: kill -9 mid-night loses no accepted quote', missing === 0, `${accepted.length - missing}/${accepted.length} present after restart (back up in ${restartS} s)`);
 
+  // Phase 2b (QA T-031): kill -9 in the middle of a burst, with writes in flight. Every quote the server answered
+  // 200 to must be there after the restart; a quote cut off without a reply may or may not be.
+  const mumbai = suppliers.filter((s) => s.city === 'Mumbai');
+  const answered = [];
+  let killed = false;
+  const burst = Promise.all(
+    mumbai.map(async (s) => {
+      const i = suppliers.indexOf(s);
+      for (const sku of mine[i]) {
+        if (killed) return;
+        const rate = Math.round((31 + rand() * 5) * 100) / 100;
+        const r = await api('POST', '/api/vendor/quotes', s.token, { indent_id: indents.Mumbai, sku_code: sku, rate, qty: 15 }).catch(() => null);
+        if (r?.status === 200) answered.push({ vendor_id: s.vendor_id, sku, rate });
+        await sleep(rand() * 300);
+      }
+    }),
+  );
+  await sleep(2000);
+  killed = true;
+  await killServer('SIGKILL');
+  await burst;
+  await startServer();
+  {
+    const b = (await api('GET', '/api/staff/board?city=Mumbai', staff.Mumbai.token)).json;
+    const have = new Set(b.items.flatMap((it) => it.quotes.map((q) => `${q.vendor_id}|${it.sku_code}|${q.rate}`)));
+    const lost = answered.filter((a) => !have.has(`${a.vendor_id}|${a.sku}|${a.rate}`));
+    check('NFR Persistence: kill -9 during a burst loses no answered quote', answered.length > 50 && lost.length === 0, `${answered.length - lost.length}/${answered.length} answered quotes present after restart`);
+  }
+
   // Phase 3: cut-off with the server running (Mumbai, Pune 05:00).
   const lockedAt = async (city) => {
     const b = (await api('GET', `/api/staff/board?city=${city}`, admin)).json;
@@ -249,11 +278,18 @@ try {
 
   // Phase 4: server down across Bangalore's 05:02 cut-off; it awards on start-up.
   while (serverNow() < IST('05:01') + 30_000) await sleep(500);
+  const awardsOf = async () => {
+    const out = [];
+    for (const city of ['Mumbai', 'Pune']) for (const it of (await api('GET', `/api/staff/board?city=${city}`, admin)).json.items) for (const a of it.awards) out.push(`${a.id}|${a.qty}|${a.released_qty}`);
+    return out.sort().join(',');
+  };
+  const awardsBefore = await awardsOf();
   await killServer('SIGKILL');
   while (serverNow() < IST('05:02') + 20_000) await sleep(500); // down at the cut-off
   await startServer();
   const r = await waitLocked('Bangalore', IST('05:02') + 150_000);
   const lag = r ? (r.at - IST('05:02')) / 1000 : Infinity;
+  check('NFR Persistence: Mumbai and Pune awards unchanged after a kill -9 and restart', awardsBefore.length > 0 && (await awardsOf()) === awardsBefore, `${awardsBefore.split(',').length} awards compared`);
   check('NFR Time: Bangalore 05:02 cut-off awarded within 2 min although the server was down at 05:02', lag <= 120, `locked ${lag.toFixed(0)} s after 05:02 (server back ${((serverNow() - IST('05:02')) / 1000).toFixed(0)} s after it)`);
 
   for (const s of sockets) s.close();

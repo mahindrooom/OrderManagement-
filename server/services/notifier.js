@@ -4,6 +4,7 @@
 // The old build pushed every alert (including "your quote was approved") to every subscriber.
 import * as webpush from 'web-push';
 import crypto from 'node:crypto';
+import { afterSave } from '../store/index.js';
 
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'];
 
@@ -65,6 +66,9 @@ export class Notifier {
 
   /** FR-37 AC4: with a city, only staff who work in it (Admin always; Sourcing with no city: none, FR-40 AC3). */
   staff(msg, city) {
+    afterSave(() => this._staff(msg, city)); // D-017: never announce a change before it is saved
+  }
+  _staff(msg, city) {
     const c = String(city || '').toLowerCase();
     const works = (role, userId) => {
       const u = this.store.get('users', userId); // read now: a user may have changed cities since connecting
@@ -76,6 +80,9 @@ export class Notifier {
   }
 
   vendors(ids, msg) {
+    afterSave(() => this._vendors(ids, msg));
+  }
+  _vendors(ids, msg) {
     const set = new Set(ids);
     if (!set.size) return;
     for (const id of set) this._socket(`vendor:${id}`, msg);
