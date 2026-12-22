@@ -4,7 +4,7 @@
 //   NFR Latency      a quote reaches the city's staff screen and the supplier's own screen in under 2 s
 //   NFR Persistence  a hard kill (kill -9) mid-night loses no accepted quote
 //   NFR Time         the 05:00 cut-off awards within 2 minutes, also when the server was down at 05:00
-// Assumption (no figure in the specs): 50 suppliers per city expected; change EXPECTED_PER_CITY below.
+// 50 suppliers per city expected (owner, 2026-12-22; PRD NFR Scale); change EXPECTED_PER_CITY below.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
