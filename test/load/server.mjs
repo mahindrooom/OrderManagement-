@@ -15,6 +15,7 @@ const cfg = {
   otpDevEcho: false,
   smtp: { url: '' },
   demoLogins: (process.env.DEMO_EMAILS || '').split(',').filter(Boolean),
+  sourcingEmails: (process.env.DEMO_EMAILS || '').split(',').filter((e) => e.endsWith('@pluckk.in')),
   port: Number(process.env.PORT),
   schedulerMs: 10_000, // production default
 };

@@ -33,7 +33,7 @@ export async function openPage(browser, device = {}) {
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-browser-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: GOOGLE_CLIENT, demoLogins: [ADMIN, SOURCING, ...SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER], port: Number(process.env.PORT || 4173) };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: GOOGLE_CLIENT, sourcingEmails: [SOURCING, PUNE_SOURCING], demoLogins: [ADMIN, SOURCING, ...SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER], port: Number(process.env.PORT || 4173) };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, 1 Dec 2026
   const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); // plays Google's signing key
   const jwk = { ...google.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };

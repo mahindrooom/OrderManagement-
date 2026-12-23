@@ -18,8 +18,9 @@ export const config = {
   port: Number(process.env.PORT || 4000),
   rootDir: path.resolve(here, '..'),
 
-  // Role rules (BRD business rules): fixed admin allow-list, staff domains -> Sourcing, everyone else -> Supplier.
+  // Role rules (BRD business rules): fixed admin allow-list, added by an Admin -> Sourcing (FR-43), everyone else -> Supplier.
   adminEmails: list(process.env.ADMIN_EMAILS, 'om.mahindroo@pluckk.co.in,admin@pluckk.co.in'),
+  // D-020: emails here must be that domain's Google Workspace accounts; the domain alone gives no role.
   staffDomains: list(process.env.STAFF_DOMAINS, 'pluckk.in,pluckk.co.in'),
   // D-005: named non-Pluckk emails that get Sourcing (e.g. a personal Gmail used for testing).
   sourcingEmails: list(process.env.SOURCING_EMAILS, ''),

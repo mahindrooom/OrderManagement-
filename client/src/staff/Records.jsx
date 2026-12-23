@@ -203,7 +203,7 @@ export function SettingsPanel({ isAdmin }) {
         <div>
           Admins (env <code>ADMIN_EMAILS</code>): {data.admin_emails.join(', ')}
         </div>
-        <div>Sourcing: any email at {data.staff_domains.map((d) => `@${d}`).join(', ')}</div>
+        <div>Sourcing: only people an Admin added under Sourcing team.</div>
         <div>Suppliers: only emails onboarded under Suppliers.</div>
         <div>
           Data store: <b>{data.store}</b>
@@ -375,7 +375,7 @@ export function Team() {
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-lg font-extrabold">Sourcing team</h1>
-      <p className="text-sm text-slate-600">Each Sourcing person works in one city. Pluckk Google accounts can sign in as Sourcing on their own; add anyone else here. Only an Admin can change a city or switch a login off.</p>
+      <p className="text-sm text-slate-600">Each Sourcing person works in one city. Only people on this list can sign in as Sourcing, with the Google account of that email. Only an Admin can change a city or switch a login off.</p>
       <Card className="p-4">
         <form className="grid gap-3 sm:grid-cols-[2fr_1.5fr_1fr_auto] sm:items-end" onSubmit={add}>
           <Field label="Email">

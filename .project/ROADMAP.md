@@ -11,7 +11,7 @@
 - Fill rate at cut-off and final fill rate at or above the WhatsApp-era baseline (T-037) by the end of week 2.
 
 ## Status
-- Last test run: 2026-12-23, local, before the T-040 push: npm test 96/96 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
+- Last test run: 2026-12-23, local, before the T-041 push: npm test 97/97 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
 - Trace gaps: none. `npm test` fails when a PRD requirement or AC has no test naming it (T-023, 2026-12-21).
 - Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas, demo logins on).
 - Tracker page: https://claude.ai/artifact/NCVLk1RD1XWU1iVqA5ku7r (artifact slug abaa8f07-365a-499d-a1d4-453f4aba9775; after `roadmap.py`, republish `.project/roadmap/index.html` to it)
@@ -42,6 +42,7 @@
 | T-030 | M2 | B4: bulk SKU master update by CSV (category, benchmark rate) | FR tests for import, validation and audit | - |
 | T-039 | M2 | Daily prices: the day's price list sets each SKU's target price for that night's indent | FR tests for upload, matching by SKU code, and a warning when prices are not from today | Q-8 |
 | T-040 | M2 | Sign out ends the login on that device only | FR-46 tests: the other device stays signed in and keeps its alerts | - |
+| T-041 | M2 | Only people an Admin added can sign in as Sourcing | FR-43 AC4 test: a Pluckk account that was not added is refused; today's Sourcing people keep access | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
 | T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | T-026 (demo Admin login is the one remaining high; owner 2026-12-21: keep for team testing until T-026) |
 | T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | T-025 |
@@ -66,7 +67,7 @@
 | Q-9 | Signing out ends that login on every device (also on a shared shop phone + desktop); keep that? | Owner 2026-12-23: no. Sign out ends only this device, with a separate "Sign out on all devices" for a lost phone (D-019) | - | answered |
 | Q-10 | After Round 2 is "closed for good", should Admin re-opening bidding undo it? | Owner 2026-12-23: no, it stays closed for good until the next indent (already works this way, FR-50) | - | answered |
 | Q-11 | PRD FR-12 says Admin/Sourcing re-open bidding; app allows Admin only. Correct the PRD to Admin only? | Owner 2026-12-23: no, both: Sourcing re-opens bidding for their own city, Admin (supervisor) for any city. In the app since 2026-12-23 | - | answered |
-| Q-12 | D-013: when Admin removes or renames a city, its Sourcing users and suppliers pick their city again once (exception to "set once", D-010). Keep? | Yes, they re-pick | - | open |
+| Q-12 | D-013: when Admin removes or renames a city, its Sourcing users and suppliers pick their city again once (exception to "set once", D-010). Keep? | Owner 2026-12-23: yes, keep it. They pick again once | - | answered |
 
 ## Test gates
 1. The requirement exists first: an FR-## with numbered ACs in `.project/specs/PRD.md`.

@@ -25,7 +25,7 @@ test('full night cycle on MongoDB', async (t) => {
 
 // upload → quotes → 5 AM lock → release → Round 2 → PO → restart
 async function nightCycle(t, storeCfg) {
-  const cfg = { ...config, ...storeCfg, demoMode: false, otpDevEcho: true, otpResendSeconds: 0, otpIpLimit: 1000, smtp: { url: '' }, port: 0 };
+  const cfg = { ...config, ...storeCfg, sourcingEmails: ['night.desk@pluckk.in'], demoMode: false, otpDevEcho: true, otpResendSeconds: 0, otpIpLimit: 1000, smtp: { url: '' }, port: 0 };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, 1 Dec 2026
   const clock = () => now;
 

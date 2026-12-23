@@ -8,8 +8,6 @@ export function resolveRole(email, cfg) {
   const e = String(email || '').trim().toLowerCase();
   if (cfg.adminEmails.includes(e)) return 'ADMIN';
   if (cfg.sourcingEmails.includes(e)) return 'SOURCING';
-  const domain = e.split('@')[1] || '';
-  if (cfg.staffDomains.includes(domain)) return 'SOURCING';
   return 'VENDOR';
 }
 
@@ -26,17 +24,30 @@ export class Auth {
     this.fetchJwks = fetchJwks;
   }
 
-  /** FR-43: env/domain rules first; an email an Admin added on the Team tab is Sourcing. */
+  /** FR-43 (D-020): the env lists first; an email an Admin added on the Team tab is Sourcing. */
   roleOf(email) {
     const role = resolveRole(email, this.cfg);
     if (role !== 'VENDOR') return role;
     return this.store.find('users', (u) => u.email === email && u.added_by_admin) ? 'SOURCING' : role;
+  }
+  _isStaffDomain(email) {
+    return this.cfg.staffDomains.includes(email.split('@')[1]);
+  }
+  /** FR-43 AC4: someone at Pluckk is sent to an Admin, everyone else to supplier onboarding. */
+  _noAccess(email) {
+    return new AppError(403, this._isStaffDomain(email) ? 'You do not have access yet. Ask an Admin to add you to the Sourcing team.' : 'This email is not registered as a Pluckk supplier. Ask the Pluckk sourcing team to onboard you.');
   }
   _staffBlocked(email) {
     if (this.store.find('users', (u) => u.email === email)?.active === false) throw new AppError(403, 'Your Pluckk login is switched off. Ask an Admin.');
   }
 
   async init() {
+    // D-020: before it, any staff-domain email was Sourcing; those users keep their access. Once only.
+    if (!this.store.get('meta', 'sourcing_by_admin')) {
+      for (const u of this.store.all('users').filter((x) => x.role === 'SOURCING' && !x.added_by_admin && this._isStaffDomain(x.email)))
+        await this.store.put('users', { ...u, added_by_admin: true });
+      await this.store.put('meta', { id: 'sourcing_by_admin' });
+    }
     if (!this.secret) {
       const meta = this.store.get('meta', 'secrets') || { id: 'secrets' };
       if (!meta.jwt_secret) {
@@ -55,7 +66,7 @@ export class Auth {
     if (role !== 'VENDOR') this._staffBlocked(email);
     if (role === 'VENDOR') {
       const v = this.store.find('vendors', (x) => x.email === email);
-      if (!v) throw new AppError(403, 'This email is not registered as a Pluckk supplier. Ask the Pluckk sourcing team to onboard you.');
+      if (!v) throw this._noAccess(email);
       if (v.active === false) throw new AppError(403, 'This supplier account is inactive. Contact Pluckk sourcing.');
     }
     const prev = this.store.get('otps', email);
@@ -126,15 +137,13 @@ export class Auth {
     // The role comes from the email, so only an email Google has verified may be used.
     if (claims.email_verified !== true || !claims.email) throw new AppError(401, 'This Google account has no verified email.');
     const email = String(claims.email).toLowerCase();
-    // Staff roles come from the email domain, so require Google's Workspace claim for that domain:
-    // a personal Google account can carry a verified @pluckk address without being a Workspace user.
-    const domain = email.split('@')[1];
-    if (this.cfg.staffDomains.includes(domain) && resolveRole(email, this.cfg) !== 'VENDOR' && claims.hd !== domain)
+    // A personal Google account can carry a verified @pluckk address without being a Workspace user.
+    if (this._isStaffDomain(email) && claims.hd !== email.split('@')[1])
       throw new AppError(403, 'Use your Pluckk Google Workspace account to sign in.');
     const existing = this.store.find('users', (u) => u.email === email);
     if (existing?.google_sub && existing.google_sub !== claims.sub) throw new AppError(403, 'This email is linked to a different Google account.');
     const isUnknownSupplier = this.roleOf(email) === 'VENDOR' && !this.store.find('vendors', (v) => v.email === email);
-    if (isUnknownSupplier) throw this._applicationState(email, claims.sub);
+    if (isUnknownSupplier) throw this._isStaffDomain(email) ? this._noAccess(email) : this._applicationState(email, claims.sub);
     return this._startSession(email, 'google', { google_sub: claims.sub });
   }
 
@@ -175,7 +184,7 @@ export class Auth {
     let user = this.store.find('users', (u) => u.email === email);
     const vendor = role === 'VENDOR' ? this.store.find('vendors', (v) => v.email === email) : null;
     if (role === 'VENDOR' && (!vendor || vendor.active === false))
-      throw new AppError(403, 'This email is not registered as a Pluckk supplier. Ask the Pluckk sourcing team to onboard you.');
+      throw this._noAccess(email);
     const now = new Date().toISOString();
     user = {
       ...(user || {}),

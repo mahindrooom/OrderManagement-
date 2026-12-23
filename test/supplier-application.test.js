@@ -19,7 +19,7 @@ const FORM = { name: 'Kisan Agro', contact_person: 'Ravi', phone: '+91 98200 123
 
 async function boot(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, otpIpLimit: 1000 };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', sourcingEmails: ['desk@pluckk.in'], demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, otpIpLimit: 1000 };
   const ctx = await createApp(cfg, { log: quietLog, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }) });
   t.after(() => ctx.close().catch(() => {}));
   await new Promise((r) => ctx.server.listen(0, r));

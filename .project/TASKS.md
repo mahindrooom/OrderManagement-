@@ -27,7 +27,7 @@
 | T-022 | Browser test of a full night (Playwright, phone + desktop) | FR-05, FR-08, FR-09, FR-11, FR-14, FR-17, FR-31, FR-40 | claude | done |
 | T-023 | Trace gate in CI; tests for FR-35 and FR-39 | D-012, FR-35, FR-39 | claude | done |
 | T-024 | QA sign-off of T-004, T-013, T-019, T-020 | D-012 | claude | done |
-| T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | todo |
+| T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | done |
 | T-026 | Change Atlas password + JWT_SECRET; empty DEMO_LOGINS | FR-31, D-006, NFR Security | Om | todo |
 | T-027 | Move to EC2: HTTPS, one process, TRUST_PROXY, CI-green deploy, uptime alert, backups (D-016) | NFR Availability, NFR Persistence, D-016 | - | todo |
 | T-028 | City settings: names, hubs, real cut-offs (Q-2, Q-3) | FR-24, FR-37, FR-45 | - | todo |
@@ -43,3 +43,4 @@
 | T-038 | Close QA test gaps: city refusals + alert routing (T-013), Round 2 close/review, FR-46 sign-in as someone else; fix: Sourcing whose city was removed is asked to pick again | FR-37, FR-38, FR-46, FR-50, D-012 | claude | done |
 | T-039 | Daily prices set the target price for that night's indent (Q-8) | FR-51, FR-04 | - | todo |
 | T-040 | Sign out ends the login on that device only (Q-9) | FR-46 | claude | done |
+| T-041 | Only an Admin gives Sourcing access (D-020) | FR-43, FR-01, FR-03 | claude | done |

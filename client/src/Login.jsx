@@ -272,7 +272,7 @@ export default function Login({ onLogin }) {
           {!application && mode === 'existing' && methods?.google_client_id && (
             <div className="space-y-3">
               <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={onGoogleError} />
-              <p className="text-center text-xs text-slate-500">Pluckk staff: your @pluckk Google account. Suppliers: the Google account with the email you gave Pluckk.</p>
+              <p className="text-center text-xs text-slate-500">Pluckk staff: the Google account your Admin added. Suppliers: the Google account with the email you gave Pluckk.</p>
               {IN_APP_BROWSER && (
                 <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   <ExternalLink className="size-4 shrink-0" />
@@ -287,7 +287,7 @@ export default function Login({ onLogin }) {
           {!application && mode === 'existing' && methods?.email_login && methods.google_client_id && <div className="border-t border-slate-200 pt-4 text-center text-xs font-semibold text-slate-500 uppercase">or use an email code</div>}
           {application || mode !== 'existing' || !methods?.email_login ? null : step === 'email' ? (
             <form onSubmit={request} className="space-y-4">
-              <Field label="Email" hint="Pluckk staff: use your @pluckk.in / @pluckk.co.in email. Suppliers: the email Pluckk registered for you.">
+              <Field label="Email" hint="Pluckk staff: the email your Admin added. Suppliers: the email Pluckk registered for you.">
                 <div className="relative">
                   <Mail className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
                   <input className={inputCls + ' pl-10'} type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoFocus />

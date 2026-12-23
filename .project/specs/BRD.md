@@ -57,7 +57,7 @@ Stakeholders
 | BR-13 | Every quote, award, release and decision is auditable | Must | NFR Audit |
 ## Business rules, KPIs and benefits
 Business rules
-- Admin access is a fixed list of named emails; any other @pluckk.in or @pluckk.co.in email is Sourcing; every other email is a Supplier.
+- Admin access is a fixed list of named emails; Sourcing is only people an Admin added (D-020); every other email is a Supplier.
 - The bidding window runs from indent upload to 5:00 AM IST. After 5:00 AM no quote can be added or changed.
 - Award order per SKU: lowest quoted rate first; equal rates → higher composite rating; still equal → earlier quote. Award each supplier up to their quoted quantity until the requirement is met.
 - Worked example (from the brief): need 100 kg potato, target ₹25/kg. V1 quotes ₹27 × 50 kg, V3 ₹28 × 100 kg, V2 ₹29 × 100 kg. Result: V1 gets 50 kg, V3 gets 50 kg, V2 gets 0.

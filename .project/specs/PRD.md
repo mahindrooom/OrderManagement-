@@ -18,15 +18,15 @@ Non-goals (this version)
 Role is assigned from the login email; there are three tiers.
 | Role | Who | Assigned by | Can do |
 | Admin | Fixed allow-list (today: om.mahindroo@pluckk.co.in, admin@pluckk.co.in) | Hard-coded list | Everything Sourcing can, plus edit the SKU Master, edit vendor 4-pillar ratings, run the simulator and reset state |
-| Sourcing | Any other @pluckk.in or @pluckk.co.in email | Email domain | Upload indent, watch live quotes, trigger/close the bidding window, run Round 2 (FFF), accept/reject applications, onboard vendors, edit vendor catalogues, broadcast SOS, export PO |
-| Vendor | Any other email domain | Email domain; linked to a vendor record by email | See only SKUs in own catalogue, submit/adjust quotes before 5:00 AM, apply in Round 2, see awarded orders, report shortfall/release, edit own catalogue |
+| Sourcing | Only people an Admin added (FR-43; D-020) | Sourcing team tab | Upload indent, watch live quotes, trigger/close the bidding window, run Round 2 (FFF), accept/reject applications, onboard vendors, edit vendor catalogues, broadcast SOS, export PO |
+| Vendor | Any other onboarded email | Linked to a vendor record by email | See only SKUs in own catalogue, submit/adjust quotes before 5:00 AM, apply in Round 2, see awarded orders, report shortfall/release, edit own catalogue |
 Key user flow (nightly cycle) — drawn below.
 nightly procurement cycle · 12:30 AM to morning PO
 A shortfall (amber) can be reported at any hour: before 5:00 AM it re-opens to the live pool; after 5:00 AM it shows up as a gap for Round 2.
 ## Functional requirements
 IDs are for traceability to the BRD. Status reflects the current build in the repo.
 | ID | Module | Requirement | Status |
-| FR-01 | Auth | Email login; role derived from email (Admin allow-list, Sourcing by @pluckk.in / @pluckk.co.in, else Vendor) | Built |
+| FR-01 | Auth | Email login; role derived from email (Admin allow-list, Sourcing when an Admin added them (D-020), else Vendor) | Built |
 | FR-02 | Auth | Session is per browser tab (sessionStorage); a new tab opens the login page | Replaced by FR-46 (login remembered on the device) |
 | FR-03 | Auth | Verify identity with OTP or password before granting a role | Gap |
 | FR-04 | SKU Master | Admin maintains SKU code, name, category, unit, benchmark rate, mandi spec, active flag | Built |
@@ -138,12 +138,12 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 
 ### FR-03 (revised 2026-12-07, D-004) Sign in with Google
 - The user signs in with Google; the app trusts only a Google ID token it has verified itself, then derives the role from the verified email exactly as before (FR-01).
-- AC1: A valid Google ID token for an onboarded supplier's email creates a session with role VENDOR; for an @pluckk email, SOURCING; for an admin-list email, ADMIN.
+- AC1: A valid Google ID token for an onboarded supplier's email creates a session with role VENDOR; for an email an Admin added as Sourcing (FR-43), SOURCING; for an admin-list email, ADMIN.
 - AC2: A token with a bad signature, wrong `aud`, wrong `iss`, past `exp`, or `email_verified` not true is refused (401) and no session is created.
-- AC3: A verified Google account whose email is neither staff nor an onboarded active supplier is refused (403); since D-007 the refusal offers the supplier application (FR-32 AC1).
+- AC3: A verified Google account whose email is neither staff nor an onboarded active supplier is refused (403); since D-007 the refusal offers the supplier application (FR-32 AC1), except for @pluckk emails (FR-43 AC4).
 - AC4: The login screen shows the email-code form only when the server can send codes (SMTP_URL set, or dev mode).
 - AC5: Once an account has signed in with Google, a later token for the same email but a different Google `sub` is refused (403).
-- AC6: A staff (admin/sourcing) email is accepted only from that domain's Google Workspace (`hd` claim equals the email's domain); otherwise 403.
+- AC6: An @pluckk.in / @pluckk.co.in email is accepted only from that domain's Google Workspace (`hd` claim equals the email's domain); otherwise 403.
 
 ### FR-31 Demo logins (Traces: BR-01; D-006)
 - While DEMO_LOGINS is set, the login page offers one button per email; one tap signs in, no passcode (D-006 amended). The role comes from the email as usual (FR-01).
@@ -217,9 +217,10 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: A supplier picks their city once; after that /me/cities is refused (403) and only staff change it (Sourcing within their own city, Admin any).
 
 ### FR-43 Admin "Sourcing team" tab (Traces: FR-40; owner request 2026-12-15; D-010)
-- AC1: Admin adds a Sourcing person by email (any domain) with a name and one city; that email then signs in as Sourcing. Refused for an Admin or supplier email, or an existing login.
+- AC1: Admin adds a Sourcing person by email (any domain) with a name and one city; that email then signs in as Sourcing. Refused for an Admin or supplier email, or someone an Admin already added. An old login without access (a former Admin, a Gmail from SOURCING_EMAILS) is given access by adding it.
 - AC2: Admin switches a Sourcing login off (sign-in refused, current session and live updates stop, no staff alerts) or back on.
 - AC3: The tab lists every Sourcing person with email, city, last sign-in and status; Admin changes the city there (FR-40 AC2). Sourcing users do not see the tab.
+- AC4 (owner 2026-12-23, D-020): Only people an Admin added get Sourcing; an @pluckk email alone does not. Someone at Pluckk who was not added is refused (403) and told to ask an Admin, without the supplier application form. People who already used the app as Sourcing with an @pluckk email before this rule keep their login and city.
 
 ### FR-44 Remove a supplier (Traces: FR-29, FR-40; owner request 2026-12-15)
 - AC1: Admin, or Sourcing of the supplier's city, removes a supplier after a confirmation: the supplier record, their login and alert subscriptions are deleted; they can no longer sign in and leave the Suppliers list. Sourcing of another city is refused (403).

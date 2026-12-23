@@ -29,7 +29,7 @@ const idToken = (claims = {}, { key = google.privateKey, kid = 'k1' } = {}) =>
 
 async function boot(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, otpIpLimit: 1000, ...extra };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, otpIpLimit: 1000, sourcingEmails: ['desk@pluckk.in'], ...extra };
   const ctx = await createApp(cfg, { log: quietLog, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }), sendPush: (sub, ...rest) => sendPush(sub, ...rest) });
   t.after(() => ctx.close().catch(() => {}));
   await new Promise((r) => ctx.server.listen(0, r));
@@ -108,6 +108,49 @@ test('FR-01 (D-005): a named Gmail in SOURCING_EMAILS gets Sourcing without a Wo
   assert.equal((await login(idToken({ email: 'someone.else@gmail.com', sub: 'g-x' }))).status, 403, 'other Gmail stays a non-onboarded supplier');
 });
 
+test('FR-43 AC4 / FR-03 AC1: only people an Admin added get Sourcing; other Pluckk accounts are told to ask an Admin; earlier Sourcing people keep access', async (t) => {
+  const { ctx, login } = await boot(t);
+  const admin = { id: 'a', email: 'om.mahindroo@pluckk.co.in', role: 'ADMIN' };
+  const buyer = (extra) => idToken({ email: 'new.buyer@pluckk.in', hd: 'pluckk.in', sub: 'g-n', ...extra });
+  const refused = await login(buyer());
+  assert.equal(refused.status, 403);
+  assert.match(refused.body.error, /Ask an Admin/);
+  assert.equal(refused.body.application, undefined, 'no supplier application form');
+  await ctx.engine.addStaff(admin, { email: 'new.buyer@pluckk.in', name: 'New', cities: ['Mumbai'] });
+  assert.equal((await login(buyer({ hd: undefined }))).status, 403, 'FR-03 AC6 still needs the company account');
+  assert.equal((await login(buyer())).body.user.role, 'SOURCING');
+
+  // before D-020: Sourcing by domain alone, and a Gmail from SOURCING_EMAILS
+  const old = { role: 'SOURCING', vendor_id: null, cities: ['Pune'] };
+  await ctx.store.put('users', { ...old, id: 'u-old', email: 'old.buyer@pluckk.co.in' });
+  await ctx.store.put('users', { ...old, id: 'u-env', email: 'env.buyer@gmail.com' });
+  await ctx.store.put('users', { ...old, id: 'u-off', email: 'left.buyer@pluckk.in', active: false });
+  await ctx.store.put('users', { ...old, id: 'u-adm', email: 'past.admin@pluckk.co.in', role: 'ADMIN', cities: [] });
+  const open = ctx.auth.issue(ctx.store.get('users', 'u-old'));
+  await ctx.store.remove('meta', 'sourcing_by_admin'); // first start with this rule
+  await ctx.auth.init();
+  assert.equal(ctx.auth.userFromToken(open)?.role, 'SOURCING', 'stays signed in');
+  assert.equal(ctx.store.get('users', 'u-off').active, false, 'switched off stays off');
+  const r = await login(idToken({ email: 'old.buyer@pluckk.co.in', hd: 'pluckk.co.in', sub: 'g-o' }));
+  assert.equal(r.body.user.role, 'SOURCING', 'keeps access');
+  assert.deepEqual(ctx.store.get('users', 'u-old').cities, ['Pune'], 'keeps the city');
+  assert.equal(ctx.auth.roleOf('env.buyer@gmail.com'), 'VENDOR', 'a listed Gmail loses access once it leaves the list');
+  await ctx.store.put('users', { ...old, id: 'u-late', email: 'late.buyer@pluckk.in' });
+  await ctx.auth.init();
+  assert.equal(ctx.auth.roleOf('late.buyer@pluckk.in'), 'VENDOR', 'later restarts give nobody access');
+
+  // AC1: people with an old login but no access can be added, a former Admin included
+  assert.equal(ctx.auth.roleOf('past.admin@pluckk.co.in'), 'VENDOR', 'a former Admin is not Sourcing by itself');
+  for (const [email, id] of [['past.admin@pluckk.co.in', 'u-adm'], ['env.buyer@gmail.com', 'u-env']]) {
+    assert.deepEqual(await ctx.engine.addStaff(admin, { email, cities: ['Mumbai'] }), { id }, 'keeps the same login');
+    assert.equal(ctx.auth.roleOf(email), 'SOURCING');
+    assert.deepEqual(ctx.engine.staffUsers().find((u) => u.id === id).cities, ['Mumbai']);
+  }
+  await assert.rejects(ctx.auth.requestOtp('nobody@pluckk.in'), /Ask an Admin/, 'email codes say the same');
+  assert.equal((await login(idToken({ email: 'nobody@pluckk.in', sub: 'g-z' }))).status, 403);
+  assert.match((await login(idToken({ email: 'nobody@pluckk.in', sub: 'g-z' }))).body.error, /Workspace/, 'FR-03 AC6 also for people not added');
+});
+
 test('FR-31 AC1/AC2/AC3: demo accounts enter with one tap (no passcode); only listed emails; off when the list is empty', async (t) => {
   const demo = { demoLogins: ['om.mahindroo@pluckk.co.in', 'om.mahindroo16@gmail.com', 'mahindrooom@gmail.com'], sourcingEmails: ['om.mahindroo16@gmail.com'] };
   const { ctx, base } = await boot(t, demo);
@@ -147,7 +190,7 @@ test('FR-03: a Google key rotated in after the cache was filled is fetched once 
     calls++;
     return { keys: calls === 1 ? [jwk] : [jwk, { ...fresh.publicKey.export({ format: 'jwk' }), kid: 'k2', alg: 'RS256' }], maxAge: 3600 };
   };
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, googleClientId: CLIENT_ID, sourcingEmails: ['desk@pluckk.in'] };
   const ctx = await createApp(cfg, { log: quietLog, fetchJwks });
   t.after(() => ctx.close().catch(() => {}));
   await ctx.auth.loginWithGoogle(idToken({ email: 'desk@pluckk.in', hd: 'pluckk.in' }));

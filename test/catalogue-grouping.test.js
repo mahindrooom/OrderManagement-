@@ -22,7 +22,7 @@ const PRODUCTS = [
 
 async function boot(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: true, otpResendSeconds: 0, smtp: { url: '' }, ...extra };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', sourcingEmails: ['desk@pluckk.in'], demoMode: false, otpDevEcho: true, otpResendSeconds: 0, smtp: { url: '' }, ...extra };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST
   const ctx = await createApp(cfg, { clock: () => now, log: quietLog });
   t.after(() => ctx.close().catch(() => {}));
@@ -146,7 +146,7 @@ test('FR-29 AC1/AC2: bulk supplier import creates/updates, any bad row changes n
 });
 
 test('FR-30 AC1: the 11th login-code request from one IP within the window is refused', async (t) => {
-  const { ctx } = await boot(t, { otpIpLimit: 10 });
+  const { ctx } = await boot(t, { otpIpLimit: 10, sourcingEmails: Array.from({ length: 11 }, (_, i) => `s${i}@pluckk.in`) });
   await new Promise((r) => ctx.server.listen(0, r));
   const url = `http://127.0.0.1:${ctx.server.address().port}/api/auth/request-otp`;
   const statuses = [];

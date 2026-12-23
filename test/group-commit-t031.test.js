@@ -148,7 +148,7 @@ test('NFR Persistence (D-017, QA T-031 P2/P3): single, bulk and remove writes of
 test('NFR Latency (D-017): a quote redraws only its city\'s staff screens and the quoting supplier\'s; other changes redraw every screen', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
   const emails = { pune: 'pune.buyer@pluckk.in', mumbai: 'mumbai.buyer@pluckk.in', a: 'a@x.test', b: 'b@x.test' };
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: Object.values(emails), port: 0 };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, sourcingEmails: [emails.pune, emails.mumbai], demoLogins: Object.values(emails), port: 0 };
   const ctx = await createApp(cfg, { clock: () => Date.parse('2026-11-30T19:00:00Z'), log: quietLog });
   await new Promise((r) => ctx.server.listen(0, r));
   t.after(() => ctx.close().catch(() => {}));

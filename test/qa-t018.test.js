@@ -22,7 +22,7 @@ const SUP2 = 'sup2@x.test';
 
 async function boot(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-probe-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, demoLogins: [PUNE, MUM, SUP, SUP2, ADMIN.email, 'p2@pluckk.in'], port: 0 };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, smtp: { url: '' }, sourcingEmails: [PUNE, MUM], demoLogins: [PUNE, MUM, SUP, SUP2, ADMIN.email, 'p2@pluckk.in'], port: 0 };
   let now = Date.parse('2026-11-30T19:00:00Z');
   const ctx = await createApp(cfg, { clock: () => now, log: quietLog });
   await new Promise((r) => ctx.server.listen(0, r));

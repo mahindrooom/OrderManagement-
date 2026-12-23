@@ -19,7 +19,7 @@ const POT = 'PLK-VEG-POT-01';
 
 async function boot(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pluckk-'));
-  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, demoLogins: [DESK, V1, V2, ADMIN.email], port: 0, ...extra };
+  const cfg = { ...config, dataFile: path.join(dir, 'db.json'), mongoUri: '', demoMode: false, otpDevEcho: false, smtp: { url: '' }, sourcingEmails: [DESK], demoLogins: [DESK, V1, V2, ADMIN.email], port: 0, ...extra };
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, bidding open
   const pushed = [];
   const ctx = await createApp(cfg, { clock: () => now, log: { info() {}, warn() {}, error() {}, log() {} }, sendPush: async (sub, payload) => (pushed.push({ endpoint: sub.endpoint, ...JSON.parse(payload) }), { statusCode: 201 }) });

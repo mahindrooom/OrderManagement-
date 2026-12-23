@@ -129,3 +129,9 @@
 - Context: owner (Q-9): a sign-out on a desktop should not sign out the phone, which also lost its alerts.
 - Decision: every login has its own id in the token (kept on renewal); sign-out refuses that id until its tokens would have expired. "All devices" bumps `session_v` as before. Push subscriptions carry the login id, so only that device's alerts stop.
 - Affects: FR-46 AC3/AC5, DS-008. Supersedes: the open point in D-011 and the every-device sign-out from QA T-018
+
+## D-020 Only an Admin gives Sourcing access - 2026-12-23 - Accepted
+- Context: any @pluckk.in / @pluckk.co.in Google account became Sourcing by itself, so anyone at Pluckk could see supplier rates and place orders. Owner: "Yes, Admin adds only".
+- Decision: Sourcing = added by an Admin on the Sourcing team tab (any email). SOURCING_EMAILS (D-005) stays for the test Gmail until the demo logins go (T-026). STAFF_DOMAINS now only means "must be that domain's Google Workspace account".
+- Existing @pluckk Sourcing users are marked as added once, at the first start with this rule, so nobody working today is locked out; Admin switches off anyone who should not have access.
+- Affects: FR-01, FR-03 AC1/AC6, FR-43 AC4, DS-008. Supersedes: the email-domain rule for Sourcing (FR-01)

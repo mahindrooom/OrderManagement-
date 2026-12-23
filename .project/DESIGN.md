@@ -32,7 +32,7 @@
 - Implements: FR-03 (revised)
 - Decisions: D-004
 - Client: Google Identity Services button (`client/src/Login.jsx:GoogleButton`, FedCM) -> POST /api/auth/google {credential}.
-- Server: `auth.js:loginWithGoogle` verifies RS256 against Google JWKS (cached by Cache-Control, one refetch on unknown kid, 8 s timeout), aud/iss/exp, email_verified; staff emails also need `hd` = email domain; pins `google_sub` per user; then `_startSession` (shared with email codes).
+- Server: `auth.js:loginWithGoogle` verifies RS256 against Google JWKS (cached by Cache-Control, one refetch on unknown kid, 8 s timeout), aud/iss/exp, email_verified; @pluckk emails also need `hd` = email domain; pins `google_sub` per user; then `_startSession` (shared with email codes).
 - GET /api/auth/config -> { google_client_id, email_login } (email_login = SMTP started || dev mode). /auth/google and /auth/apply share the per-IP cap (DS-004).
 
 ### DS-006 Supplier applications
@@ -51,8 +51,8 @@
 
 ### DS-008 Sourcing team and logins
 - Implements: FR-43, FR-46
-- Decisions: D-010, D-011, D-019
-- `users` fields: `added_by_admin` (role SOURCING whatever the domain, `auth.roleOf`), `active` (false = refused at login, by `userFromToken` and on sockets), `session_v` (in the JWT as `v`; a token with an older `v` is refused).
+- Decisions: D-010, D-011, D-019, D-020
+- `users` fields: `added_by_admin` (role SOURCING, whatever the domain; the only way besides `SOURCING_EMAILS`, `auth.roleOf`, D-020; set once for @pluckk Sourcing users from before, marker `meta/sourcing_by_admin`), `active` (false = refused at login, by `userFromToken` and on sockets), `session_v` (in the JWT as `v`; a token with an older `v` is refused).
 - Routes (Admin): GET/POST /api/admin/staff, PATCH /api/admin/staff/:id {active: boolean, required}, PUT /api/admin/staff/:id/city.
 - Sessions: JWT HS256, `SESSION_HOURS` (30 days); GET /api/auth/me returns a renewed token on each app open; Each login has an id (`sid` in the JWT, kept on renewal; tokens from before D-019 use their `iat`). POST /api/auth/logout ends that id (`users.ended_logins`, kept until its tokens expire) and removes the push subscriptions saved with it; `{all: true}` and a switch-off bump `session_v`, ending the user's tokens on every device (D-019). A sign-out also disconnects every socket whose token no longer works (`auth.onSignOut` in realtime.js); the client then reconnects, is refused and shows the login page. Client keeps the session in localStorage (`pluckk_session_v2`).
 

@@ -21,7 +21,7 @@ locally, set `OTP_DEV_ECHO=true` (login codes shown on screen) or list emails in
 | Role | Login email |
 | --- | --- |
 | Admin | om.mahindroo@pluckk.co.in |
-| Sourcing | anything@pluckk.in |
+| Sourcing | an email the Admin added under Sourcing team |
 | Supplier | ramesh.traders@example.com, suresh.agro@example.com, patil.apmc@example.com, kisan.fruits@example.com |
 
 A login is remembered on the device and shared by its tabs (FR-46); to be Admin and a supplier at once, use a private window or a second browser.

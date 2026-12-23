@@ -654,10 +654,11 @@ export class Engine {
       const email = String(body.email || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) throw bad('Enter a valid email');
       if (this.store.find('vendors', (v) => v.email === email)) throw conflict('This email is a supplier');
-      if (this.store.find('users', (u) => u.email === email)) throw conflict('This person already has a login; change their city or access below');
+      const old = this.store.find('users', (u) => u.email === email); // e.g. a former Admin: has a login but no access
+      if (old?.added_by_admin) throw conflict('This person already has a login; change their city or access below');
       const cities = this._oneCity(body.cities);
       if (!cities.length) throw bad('Pick a city');
-      const user = { id: newId('u'), email, name: String(body.name || '').trim().slice(0, 100) || email.split('@')[0], role: 'SOURCING', vendor_id: null, cities, active: true, added_by_admin: true, created_at: this.iso() };
+      const user = { ...old, id: old?.id || newId('u'), email, name: String(body.name || '').trim().slice(0, 100) || old?.name || email.split('@')[0], role: 'SOURCING', vendor_id: null, cities, active: true, added_by_admin: true, created_at: old?.created_at || this.iso() };
       await this.store.put('users', user);
       await this.audit(actor, 'STAFF_ADDED', { title: `Sourcing added: ${email} (${cities[0]})`, data: { user_id: user.id }, city: cities[0] });
       return { id: user.id };
