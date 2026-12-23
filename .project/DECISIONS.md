@@ -118,3 +118,14 @@
 - Context: T-031 at 2x suppliers (300, ~150 quotes/s) missed the 2 s latency: each quote rewrote the whole indent in MongoDB before the next could start, and every change rebuilt all 303 screens.
 - Decision: changes still run one at a time in memory, but their writes are awaited after the queue moves on (group commit); MongoDB keeps one write in flight per record, and the next write sends the latest copy. The caller (the HTTP reply) still waits until its write is saved; alerts, pushes, screen updates and audit entries go out only after the change is saved (none if the save fails). Single, bulk and remove writes of one record run in order (QA T-031 P1-P3). A quote before cut-off redraws only its city's staff screens and the quoting supplier's (FR-41: no rival data on supplier screens before cut-off); every other change redraws all screens as before.
 - Affects: NFR Latency, NFR Persistence, DS (engine queue, store), server/store/index.js, server/services/engine.js, server/realtime.js
+
+## D-018 Sourcing runs the night in its own city; Admin supervises - 2026-12-23 - Accepted
+- Context: owner's answers to Q-2, Q-3, Q-4 and Q-11 on the tracker page.
+- Decision: launch in Mumbai, Pune and Bangalore on 6 Jan. Each city's Sourcing personnel upload the indent, review Round 2, cover for each other, and can re-open bidding for their own city; Admin can do it for any city.
+- Cut-offs start at 05:00 for every product group; Sourcing changes its own city's times in Settings (FR-45).
+- Affects: FR-12 (re-open was Admin-only in the app), T-028, T-035
+
+## D-019 Sign out ends one device's login; "all devices" is a separate choice - 2026-12-23 - Accepted
+- Context: owner (Q-9): a sign-out on a desktop should not sign out the phone, which also lost its alerts.
+- Decision: every login has its own id in the token (kept on renewal); sign-out refuses that id until its tokens would have expired. "All devices" bumps `session_v` as before. Push subscriptions carry the login id, so only that device's alerts stop.
+- Affects: FR-46 AC3/AC5, DS-008. Supersedes: the open point in D-011 and the every-device sign-out from QA T-018

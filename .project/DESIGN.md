@@ -51,10 +51,10 @@
 
 ### DS-008 Sourcing team and logins
 - Implements: FR-43, FR-46
-- Decisions: D-010, D-011
+- Decisions: D-010, D-011, D-019
 - `users` fields: `added_by_admin` (role SOURCING whatever the domain, `auth.roleOf`), `active` (false = refused at login, by `userFromToken` and on sockets), `session_v` (in the JWT as `v`; a token with an older `v` is refused).
 - Routes (Admin): GET/POST /api/admin/staff, PATCH /api/admin/staff/:id {active: boolean, required}, PUT /api/admin/staff/:id/city.
-- Sessions: JWT HS256, `SESSION_HOURS` (30 days); GET /api/auth/me returns a renewed token on each app open; POST /api/auth/logout and a switch-off bump `session_v`, ending the user's tokens on every device. Client keeps the session in localStorage (`pluckk_session_v2`).
+- Sessions: JWT HS256, `SESSION_HOURS` (30 days); GET /api/auth/me returns a renewed token on each app open; Each login has an id (`sid` in the JWT, kept on renewal; tokens from before D-019 use their `iat`). POST /api/auth/logout ends that id (`users.ended_logins`, kept until its tokens expire) and removes the push subscriptions saved with it; `{all: true}` and a switch-off bump `session_v`, ending the user's tokens on every device (D-019). A sign-out also disconnects every socket whose token no longer works (`auth.onSignOut` in realtime.js); the client then reconnects, is refused and shows the login page. Client keeps the session in localStorage (`pluckk_session_v2`).
 
 ### DS-009 Supplier removal and supplier-facing figures
 - Implements: FR-41, FR-44

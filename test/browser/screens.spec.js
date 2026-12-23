@@ -42,7 +42,7 @@ test('FR-35 AC2/AC3: without a prompt the button shows Add to Home Screen steps;
   for (const size of ['192x192', '512x512']) expect(icons.some((i) => i.sizes === size && i.type === 'image/png'), `FR-35 AC3 ${size} PNG icon`).toBe(true);
 });
 
-test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; signing out, or signing in as someone else, in one tab applies to every tab', async ({ browser }) => {
+test('FR-46 AC1/AC2/AC4/AC5: Back moves between screens; login survives reopening; signing out, or signing in as someone else, in one tab applies to every tab', async ({ browser }) => {
   const page = await openPage(browser);
   const ctx = page.context();
   await page.goto('/');
@@ -62,10 +62,33 @@ test('FR-46 AC1/AC2/AC4: Back moves between screens; login survives reopening; s
   const other = await ctx.newPage();
   await other.goto('/');
   await expect(other.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await again.evaluate(() => (ServiceWorkerContainer.prototype.getRegistration = () => new Promise(() => {}))); // FR-46 AC5: a phone whose push lookup never answers can still sign out
   await again.getByRole('button', { name: 'Sign out' }).click();
+  await expect(again.getByRole('button', { name: 'Sign out on all devices' }), 'FR-46 AC5 asks which devices').toBeVisible();
+  await again.getByRole('button', { name: 'Sign out on this device' }).click();
   await expect(other.getByRole('button', { name: 'Already a supplier' }), 'FR-46 AC4 the other tab is signed out too').toBeVisible();
   await again.getByTitle(SOURCING).click(); // someone else signs in on the first tab
   await expect(other.getByText(SOURCING, { exact: true }), 'FR-46 AC4 the other tab follows the new login').toBeVisible();
+});
+
+test('FR-46 AC5: "all devices" signs out a lost phone that has the app open; without a connection it says so and nobody is signed out', async ({ browser }) => {
+  const signIn = async () => {
+    const page = await openPage(browser);
+    await page.goto('/');
+    await page.getByTitle(ADMIN).click();
+    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    return page;
+  };
+  const [mine, lost] = [await signIn(), await signIn()]; // two devices, not two tabs
+  await mine.route('**/api/auth/logout', (r) => r.abort());
+  await mine.getByRole('button', { name: 'Sign out' }).click();
+  await mine.getByRole('button', { name: 'Sign out on all devices' }).click();
+  await expect(mine.getByText(/No device was signed out/)).toBeVisible();
+  await mine.unroute('**/api/auth/logout');
+  await expect(lost.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await mine.getByRole('button', { name: 'Sign out on all devices' }).click();
+  await expect(mine.getByRole('button', { name: 'Already a supplier' }), 'signed out here').toBeVisible();
+  await expect(lost.getByRole('button', { name: 'Already a supplier' }), 'the lost phone goes to the login page by itself').toBeVisible({ timeout: 3000 });
 });
 
 test('FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {

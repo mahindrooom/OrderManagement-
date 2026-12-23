@@ -37,7 +37,7 @@ IDs are for traceability to the BRD. Status reflects the current build in the re
 | FR-09 | Bidding window | Window opens on upload and closes at 5:00 AM IST; vendors submit and adjust rate + quantity any number of times before close | Built |
 | FR-10 | Bidding window | After close, any quote submit or edit is rejected with a "window closed" message | Built |
 | FR-11 | L1 allocation | At close, per SKU: sort active quotes by rate ascending; tie → higher composite rating; tie → earlier timestamp; award greedily until required qty is met | Built |
-| FR-12 | L1 allocation | Admin/Sourcing can run the 5:00 AM allocation manually and re-open the window (testing) | Built |
+| FR-12 | L1 allocation | Admin and own-city Sourcing can run the 5:00 AM allocation manually and re-open the window (owner 2026-12-23) | Built |
 | FR-13 | Ratings | Admin edits four pillars (Quality, Price, Fill rate, Delivery time); composite = simple average | Built |
 | FR-14 | Shortfall | A vendor can report a full or partial shortfall at any time with a reason; the quantity returns to the open pool and L1 re-runs | Built |
 | FR-15 | Shortfall | Every release is recorded and raises a critical alert on the Sourcing console and an SOS to other catalogue-matched vendors; repeat drops by the same supplier on the same line alert at most once a minute unless more is uncovered than the last alert said, and never more than 3 a minute (D-014) | Built |
@@ -233,8 +233,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-46 Installed app: back button and remembered login (Traces: FR-02, FR-35; owner request 2026-12-17; D-011)
 - AC1: In the app, Back returns to the previous screen (tab) instead of closing the app; Back on the first screen behaves as the phone normally does.
 - AC2: A login is remembered on the device: closing and reopening the app (or the browser) keeps the user signed in until they sign out.
-- AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); switching off a Sourcing login or a supplier, removing a supplier, or signing out ends it at once on every device. Admin logins come from ADMIN_EMAILS and have no switch-off (D-011).
+- AC3: A remembered login stays valid while the app is used at least once every 30 days (each app open renews it); switching off a Sourcing login or a supplier, or removing a supplier, ends it at once on every device (signing out: AC5). Admin logins come from ADMIN_EMAILS and have no switch-off (D-011).
 - AC4: Signing out, or signing in as someone else, in one tab applies to every open tab of the app on that device.
+- AC5 (owner request 2026-12-23, D-019): Sign out asks "this device" or "all devices". "This device" ends only that login and its phone alerts; the user's other devices stay signed in and keep their alerts. "All devices" (for a lost phone) ends every login of that user and all their phone alerts; if it cannot reach the server it says so and the user stays signed in.
 
 ### FR-47 Stop Round 2 for the whole indent (Traces: FR-20; owner request 2026-12-17)
 - AC1: Admin or own-city Sourcing ends Round 2 for every open item at once (Gaps & Round 2 -> Stop Round 2); waiting applications are dropped and no new ones are taken; offers already accepted stay as orders. A stopped item is not reopened automatically by a later supplier release; staff can open it again by hand (FR-50 "close for good" also blocks that).

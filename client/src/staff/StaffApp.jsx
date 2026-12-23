@@ -97,7 +97,7 @@ export default function StaffApp({ user, onLogout }) {
         <CityBar board={board} onCity={setCity} canPick={!isAdmin && board?.needs_cities} single hint={CityBar.STAFF_HINT} />
         <PushPrompt compact />
         <InstallApp />
-        {tab === 'live' && <LiveIndent board={board} isAdmin={isAdmin} alerts={alerts} goR2={() => setTab('r2')} />}
+        {tab === 'live' && <LiveIndent board={board} alerts={alerts} goR2={() => setTab('r2')} />}
         {tab === 'r2' && <Round2 board={board} />}
         {tab === 'vendors' && <Vendors isAdmin={isAdmin} />}
         {tab === 'skus' && <SkuMaster isAdmin={isAdmin} />}

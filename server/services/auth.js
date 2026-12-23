@@ -193,36 +193,42 @@ export class Auth {
     return { token: this.issue(user), user: publicUser(user) };
   }
 
-  /** Sign out: every token issued before now stops working (all devices of this user). */
-  async logout(user) {
+  /** FR-46 AC5 (D-019): sign out ends this login (`user.sid`) and its phone alerts (`endpoint`: also ones saved without a sid); `all` ends every login of the user. */
+  async logout(user, { all = false, endpoint } = {}) {
     const u = this.store.get('users', user.id);
-    if (u) await this.store.put('users', { ...u, session_v: (u.session_v || 0) + 1 });
-    for (const s of this.store.all('subscriptions').filter((x) => x.user_id === user.id)) await this.store.remove('subscriptions', s.id); // T-032: no alerts to a signed-out phone
+    const now = Date.now();
+    // An ended login id is remembered until its newest possible token has expired.
+    const live = Object.entries(u?.ended_logins || {}).filter(([, until]) => until > now);
+    const ended_logins = all ? {} : Object.fromEntries([...live, [user.sid, now + this.cfg.sessionHours * 3600_000]]);
+    if (u) await this.store.put('users', { ...u, ended_logins, session_v: (u.session_v || 0) + (all ? 1 : 0) });
+    for (const s of this.store.all('subscriptions').filter((x) => x.user_id === user.id && (all || x.sid === user.sid || x.endpoint === endpoint))) await this.store.remove('subscriptions', s.id); // T-032: no alerts to a signed-out phone
+    this.onSignOut?.(); // open screens of the ended logins close now, not at their next update
     return { ok: true };
   }
 
-  /** A session token; /auth/me re-issues it so a login stays while the app is used (FR-46 AC3). */
+  /** A session token; /auth/me re-issues it (same `sid`) so a login stays while the app is used (FR-46 AC3). */
   issue(user) {
-    return jwt.sign({ sub: user.id, v: user.session_v || 0 }, this.secret, { expiresIn: `${this.cfg.sessionHours}h` });
+    return jwt.sign({ sub: user.id, v: user.session_v || 0, sid: user.sid || newId('s') }, this.secret, { expiresIn: `${this.cfg.sessionHours}h` });
   }
 
   /** Resolve a bearer token to the current user; role is re-derived every time so allow-list edits apply immediately. */
   userFromToken(token) {
     if (!token) return null;
     try {
-      const { sub, purpose, v } = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
+      const { sub, purpose, v, iat, sid = `iat_${iat}` } = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
       if (purpose) return null; // an apply pass (FR-32) is never a session
       const user = this.store.get('users', sub);
       if (!user) return null;
       if ((v || 0) !== (user.session_v || 0)) return null; // FR-46 AC3: logins from before a switch-off stay ended
+      if (user.ended_logins?.[sid]) return null; // FR-46 AC5: signed out on this device
       const role = this.roleOf(user.email);
       if (role !== 'VENDOR' && user.active === false) return null; // FR-43: switched off by Admin
       if (role === 'VENDOR') {
         const v = this.store.find('vendors', (x) => x.email === user.email);
         if (!v || v.active === false) return null;
-        return { ...user, role, vendor_id: v.id, name: v.name };
+        return { ...user, role, vendor_id: v.id, name: v.name, sid };
       }
-      return { ...user, role, vendor_id: null };
+      return { ...user, role, vendor_id: null, sid };
     } catch {
       return null;
     }

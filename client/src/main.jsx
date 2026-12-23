@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import { session, setUnauthorizedHandler, api, KEY } from './api.js';
-import { ToastProvider } from './ui.jsx';
+import { session, setUnauthorizedHandler, api, pushEndpoint, KEY } from './api.js';
+import { Button, Modal, ToastProvider, useAction } from './ui.jsx';
 import Login from './Login.jsx';
 import VendorApp from './vendor/VendorApp.jsx';
 import StaffApp from './staff/StaffApp.jsx';
@@ -28,11 +28,15 @@ class ErrorBoundary extends Component {
 
 function Root() {
   const [s, setS] = useState(() => session.get());
+  const [leaving, setLeaving] = useState(false);
+  const [busy, run] = useAction();
+  const signedOut = () => {
+    session.clear();
+    setS(null);
+    setLeaving(false);
+  };
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      session.clear();
-      setS(null);
-    });
+    setUnauthorizedHandler(signedOut);
     // Validate a saved session once (token may have expired or role changed).
     // FR-46 AC3: each app open renews the remembered login.
     if (s?.token)
@@ -51,13 +55,37 @@ function Root() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const logout = () => {
-    api('/auth/logout', { method: 'POST' }).catch(() => {}); // ends the login on the server too
-    session.clear();
-    setS(null);
+  const logout = async () => {
+    const endpoint = await Promise.race([pushEndpoint(), new Promise((r) => setTimeout(r, 1000))]); // never let a stuck lookup block signing out
+    api('/auth/logout', { method: 'POST', body: { endpoint } }).catch(() => {}); // ends the login on the server too
+    signedOut();
+  };
+  // FR-46 AC5: for a lost phone, so only leave once the server confirms it.
+  const logoutAll = async () => {
+    const send = () =>
+      api('/auth/logout', { method: 'POST', body: { all: true } }).catch((e) => {
+        throw e.status ? e : new Error('No connection. No device was signed out: try again.');
+      });
+    if (await run('all', send, 'Signed out on all devices')) signedOut();
   };
   if (!s?.token) return <Login onLogin={setS} />;
-  return s.user.role === 'VENDOR' ? <VendorApp user={s.user} onLogout={logout} /> : <StaffApp user={s.user} onLogout={logout} />;
+  const App = s.user.role === 'VENDOR' ? VendorApp : StaffApp;
+  return (
+    <>
+      <App user={s.user} onLogout={() => setLeaving(true)} />
+      {leaving && (
+        <Modal title="Sign out" onClose={() => setLeaving(false)}>
+          <p className="mb-4 text-sm text-slate-600">You stop getting alerts on a device once it is signed out. Lost a phone? Sign out on all devices.</p>
+          <div className="flex flex-col gap-2">
+            <Button onClick={logout}>Sign out on this device</Button>
+            <Button variant="secondary" busy={busy === 'all'} onClick={logoutAll}>
+              Sign out on all devices
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')).render(

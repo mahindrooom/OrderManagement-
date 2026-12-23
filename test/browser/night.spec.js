@@ -79,6 +79,7 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
 
   await test.step('Per-supplier PO (po.csv) lists every order, Round 2 included', async () => {
     await staff.getByRole('button', { name: 'Live indent' }).click();
+    await expect(staff.getByRole('button', { name: 'Re-open bidding' }), 'FR-12 Sourcing can re-open its own city').toBeVisible();
     const [dl] = await Promise.all([staff.waitForEvent('download'), staff.getByRole('button', { name: 'PO (per supplier)' }).click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     expect(csv).toMatch(/Vendor V1,.*PLK-VEG-POT-01,.*,kg,50,27,1350/);

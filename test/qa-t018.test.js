@@ -147,7 +147,7 @@ test('FR-40 / DS-007: an older multi-city Sourcing user gets alerts only for the
   assert.ok(!alerts.includes('mumbai-alert'), 'no alert for a city they cannot act on');
 });
 
-test('FR-40 AC4 / FR-46 AC3: Sourcing edits a city-less supplier; sign-out ends the login on every device', async (t) => {
+test('FR-40 AC4 / FR-46 AC5: Sourcing edits a city-less supplier; "all devices" sign-out ends the login on every device', async (t) => {
   const { engine, call, login } = await boot(t);
   const loose = await engine.onboardVendor(ADMIN, { name: 'Loose', email: 'loose@x.test' });
   const pune = await login(PUNE);
@@ -157,7 +157,7 @@ test('FR-40 AC4 / FR-46 AC3: Sourcing edits a city-less supplier; sign-out ends 
   assert.equal((await call('PATCH', `/api/staff/vendors/${loose.id}`, pune, { cities: ['Pune'] })).status, 200, 'assigns own city');
   const a1 = await login(ADMIN.email);
   const a2 = await login(ADMIN.email);
-  await call('POST', '/api/auth/logout', a1);
-  assert.equal((await call('GET', '/api/auth/me', a2)).status, 401, 'FR-46 AC3: sign-out ends the login on every device');
+  await call('POST', '/api/auth/logout', a1, { all: true });
+  assert.equal((await call('GET', '/api/auth/me', a2)).status, 401, 'FR-46 AC5: ended on every device');
   assert.equal((await call('GET', '/api/staff/board', pune)).status, 200, 'other users unaffected');
 });

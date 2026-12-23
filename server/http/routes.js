@@ -72,7 +72,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/auth/demo', wrap((req) => auth.loginDemo(req.body?.email)));
   r.post('/auth/google', ipLimit, wrap((req) => auth.loginWithGoogle(req.body?.credential)));
   r.post('/auth/verify-otp', ipLimit, wrap((req) => auth.verifyOtp(req.body?.email, req.body?.code)));
-  r.post('/auth/logout', anyone, wrap((req) => auth.logout(req.user))); // QA T-018: Sign out ends the login on the server too
+  r.post('/auth/logout', anyone, wrap((req) => auth.logout(req.user, { all: req.body?.all === true, endpoint: req.body?.endpoint }))); // QA T-018: Sign out ends the login on the server too
   r.get('/auth/me', anyone, wrap((req) => ({ user: publicUser(req.user), token: auth.issue(req.user) }))); // FR-46 AC3: renewed on each app open
   r.put('/me/cities', anyone, wrap((req) => engine.setMyCities(req.user, req.body?.cities))); // FR-37
 
@@ -148,7 +148,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     await engine.lockWindow(req.user, 'MANUAL', req.body?.indent_id);
     return { ok: true };
   }));
-  r.post('/staff/window/reopen', admin, wrap(async (req) => {
+  r.post('/staff/window/reopen', staff, wrap(async (req) => {
     await engine.reopenWindow(req.user, req.body || {});
     return { ok: true };
   }));

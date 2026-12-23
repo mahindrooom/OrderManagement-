@@ -11,7 +11,7 @@
 - Fill rate at cut-off and final fill rate at or above the WhatsApp-era baseline (T-037) by the end of week 2.
 
 ## Status
-- Last test run: 2026-12-21, GitHub Actions on 55a7329 -> green: npm test 67/67 incl. MongoDB and trace gate; browser tests 7/7.
+- Last test run: 2026-12-23, local, before the T-040 push: npm test 96/96 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
 - Trace gaps: none. `npm test` fails when a PRD requirement or AC has no test naming it (T-023, 2026-12-21).
 - Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas, demo logins on).
 - Tracker page: https://claude.ai/artifact/NCVLk1RD1XWU1iVqA5ku7r (artifact slug abaa8f07-365a-499d-a1d4-453f4aba9775; after `roadmap.py`, republish `.project/roadmap/index.html` to it)
@@ -35,16 +35,18 @@
 | T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | Om |
 | T-026 | M1 | Change the exposed Atlas password and JWT_SECRET; empty DEMO_LOGINS | Live login page shows no demo buttons; an old token is refused | Om |
 | T-027 | M3 | Move to EC2 (D-016): HTTPS on a Pluckk domain, one process restarted on reboot, TRUST_PROXY measured, repeatable deploy of a CI-green commit, uptime alert on /api/health, backup restorable | Live URL on EC2 passes the night test; one backup restored into a scratch database | EC2 access, domain |
-| T-028 | M1 | City settings: "Mumbai" name, delivery hubs, real cut-off times per product group | Live Settings match Q-3; timing tests green | Q-2, Q-3 |
+| T-028 | M1 | City settings: "Mumbai" name, delivery hubs, 05:00 cut-off for every product group to start | Live Settings match Q-3; timing tests green | Hub addresses for Pune and Bangalore |
 | T-029 | M2 | Z1: Zoho onboarding form webhook creates the pending application (no bank/KYC fields) | FR-34 tests with a recorded Zoho payload; wrong secret refused | Q-6 |
 | T-015 | M2 | W1: new suppliers from the WMS vendor-creation emails via vendorportal@ + Apps Script | Tests replay the sample emails; unreadable email lands in "needs a look" | Q-5 |
 | T-017 | M2 | W2: GRNs from WMS emails; "Delivered vs awarded" KPI | Tests replay the sample GRN emails | Q-5 |
 | T-030 | M2 | B4: bulk SKU master update by CSV (category, benchmark rate) | FR tests for import, validation and audit | - |
+| T-039 | M2 | Daily prices: the day's price list sets each SKU's target price for that night's indent | FR tests for upload, matching by SKU code, and a warning when prices are not from today | Q-8 |
+| T-040 | M2 | Sign out ends the login on that device only | FR-46 tests: the other device stays signed in and keeps its alerts | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
 | T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | T-026 (demo Admin login is the one remaining high; owner 2026-12-21: keep for team testing until T-026) |
 | T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | T-025 |
-| T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | T-025, Q-2 |
-| T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with the night owners | Q-4 |
+| T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | T-025 |
+| T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with each city's Sourcing personnel | T-027 (EC2 steps) |
 | T-038 | M3 | Close the test gaps the QA audits found (city refusals for Round 2 close/review, apply, upload, indent detail; cut-off, Round 2 and push alerts by city; FR-38 AC1/AC3; FR-46 sign-in as someone else); fix: a Sourcing user whose city was removed is asked to pick again | Each gap has a named test; trace gate green | - |
 | T-037 | M3 | Baseline: fill rate and late drop-outs from the last 2 weeks of WhatsApp ordering | Numbers recorded in this file under Goal | Om |
 | T-036 | M4 | Go-live night: first indent through the app; WhatsApp only as fallback in week 1; daily KPI and audit review | Night-1 indent awarded and PO exported | M3 gate |
@@ -53,17 +55,17 @@
 ## Owner decisions
 | Q | Decision needed | Today | Blocks | Status |
 |---|---|---|---|---|
-| Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Owner 2026-12-22: no; production goes on Pluckk's EC2 once everything is ready (D-016) | M3 | answered |
-| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Pune and Bangalore have no delivery hub yet. Owner 2026-12-22: leaning to all three cities; to confirm with seniors before go-live | M1, M3 | open |
-| Q-3 | Real cut-off and arrival times per city and product group | Test rules (R-1110 04:00, R-1101 04:30, rest 05:00) | M1 | open |
-| Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Owner 2026-12-22: each city's own Sourcing person uploads that city's indent. Still open: names per city, who reviews Round 2, backups | M3 | open |
+| Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Owner 2026-12-22: no; production goes on Pluckk's EC2 once everything is ready (D-016, T-027) | - | answered |
+| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Owner 2026-12-23: all three cities on 6 Jan (D-018). Seniors' confirmation not recorded; hubs for Pune and Bangalore are in T-028 | - | answered |
+| Q-3 | Real cut-off and arrival times per city and product group | Owner 2026-12-23: start with 05:00 for every city and product group; each city's Sourcing person changes their own city later in Settings (already built, FR-45). Arrival stays at the app's default 08:30 until they change it | - | answered |
+| Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Owner 2026-12-23: each city's own Sourcing personnel do all of it: upload, Round 2 review and backup | - | answered |
 | Q-5 | vendorportal@ mailbox CC'd on vendor-creation and GRN emails; 2-3 samples of each; sender address | Not set up; owner 2026-12-22: mailbox not created yet, will tell | M2 | open |
 | Q-6 | Zoho form field list or one test submission | Vendor ticks "I have submitted" | M2 | open |
 | Q-7 | Rate ceiling, release penalty, Round 2 auto-accept, max share per supplier | Flag only; record only; manual accept; none (launch with these unless decided) | - | open |
-| Q-8 | Target rates in the nightly file | None; "Cost vs target" stays blank | - | open |
-| Q-9 | Signing out ends that login on every device (also on a shared shop phone + desktop); keep that? | Every sign-out ends it everywhere (FR-46 AC3) | - | open |
-| Q-10 | After Round 2 is "closed for good", should Admin re-opening bidding undo it? | Stays closed for good until the next indent | - | open |
-| Q-11 | PRD FR-12 says Admin/Sourcing re-open bidding; app allows Admin only. Correct the PRD to Admin only? | Admin only (tested) | - | open |
+| Q-8 | Target rates: where each night's target price comes from | Owner 2026-12-23: from the price list made every day; it sets the target per SKU code and name, and the night indent picks it up by SKU. Works today only as an Admin upload with one price for all cities (FR-51). Still needed: a sample price file, same price in every city or not, who uploads it | T-039 | open |
+| Q-9 | Signing out ends that login on every device (also on a shared shop phone + desktop); keep that? | Owner 2026-12-23: no. Sign out ends only this device, with a separate "Sign out on all devices" for a lost phone (D-019) | - | answered |
+| Q-10 | After Round 2 is "closed for good", should Admin re-opening bidding undo it? | Owner 2026-12-23: no, it stays closed for good until the next indent (already works this way, FR-50) | - | answered |
+| Q-11 | PRD FR-12 says Admin/Sourcing re-open bidding; app allows Admin only. Correct the PRD to Admin only? | Owner 2026-12-23: no, both: Sourcing re-opens bidding for their own city, Admin (supervisor) for any city. In the app since 2026-12-23 | - | answered |
 | Q-12 | D-013: when Admin removes or renames a city, its Sourcing users and suppliers pick their city again once (exception to "set once", D-010). Keep? | Yes, they re-pick | - | open |
 
 ## Test gates

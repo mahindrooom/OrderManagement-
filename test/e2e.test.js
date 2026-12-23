@@ -232,8 +232,9 @@ async function nightCycle(t, storeCfg) {
   assert.equal(board.items.find((i) => i.sku_code === POT).allocated_qty, 100);
   assert.equal((await call('GET', '/api/staff/audit?limit=500', { token: admin })).json.entries.length, allAudit.length);
 
-  // --- FR-12: Admin re-opens bidding (testing); Sourcing cannot; Sourcing runs the cut-off by hand
-  assert.equal((await call('POST', '/api/staff/window/reopen', { token: src, body: { indent_id: board.indent.id } })).status, 403, 'FR-12 only Admin re-opens');
+  // --- FR-12: Sourcing and Admin re-open bidding (owner, 2026-12-23); Sourcing runs the cut-off by hand
+  assert.equal((await call('POST', '/api/staff/window/reopen', { token: src, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 Sourcing re-opens bidding');
+  assert.equal((await call('POST', '/api/staff/window/lock', { token: src, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 awarded again');
   assert.equal((await call('POST', '/api/staff/window/reopen', { token: admin, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 Admin re-opens bidding');
   assert.equal((await call('GET', '/api/staff/board', { token: src })).json.indent.window.status, 'OPEN', 'FR-12 window open again');
   assert.equal((await call('POST', '/api/staff/window/lock', { token: src, body: { indent_id: board.indent.id } })).status, 200, 'FR-12 Sourcing runs the allocation by hand');

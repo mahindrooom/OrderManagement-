@@ -42,6 +42,11 @@ export function attachRealtime(httpServer, { engine, auth, notifier, corsOrigin 
     });
   });
 
+  // FR-46 AC5: signing out cuts off that login's open screens (a lost phone) at once.
+  auth.onSignOut = () => {
+    for (const socket of io.sockets.sockets.values()) if (!auth.userFromToken(socket.handshake.auth?.token)) socket.disconnect(true);
+  };
+
   // Coalesce bursts of changes into one publish (~<150 ms, well under the 2 s NFR).
   // T-031: a change scoped to { city, vendors } rebuilds only that city's staff screens and those suppliers' screens.
   let timer = null;

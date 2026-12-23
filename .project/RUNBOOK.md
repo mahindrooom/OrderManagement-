@@ -7,13 +7,13 @@ Times are IST. Button names are in **bold**, exactly as on screen.
 
 | Job | When | Mumbai | Pune | Bangalore | Backup |
 |---|---|---|---|---|---|
-| Upload the indent | ~00:30 | ____ | ____ | ____ | ____ |
-| Watch the cut-off, review Round 2 | cut-off to ~06:00 | ____ | ____ | ____ | ____ |
+| Upload the indent | ~00:30 | City's Sourcing | City's Sourcing | City's Sourcing | Same city's Sourcing |
+| Watch the cut-off, review Round 2 | cut-off to ~06:00 | City's Sourcing | City's Sourcing | City's Sourcing | Same city's Sourcing |
 | Send the PO file to the hub | after Round 2 | ____ | ____ | ____ | ____ |
-| Admin on call (re-open, settings, logins) | all night | ____ | same | same | ____ |
+| Admin on call (settings, logins) | all night | ____ | same | same | ____ |
 | Server on call | all night | ____ | same | same | ____ |
 
-- Cities live on day one: ____ (Q-2). Cut-offs per product: ____ (Q-3; until then Settings has test values).
+- Live on day one: Mumbai, Pune and Bangalore. Cut-offs start at 05:00 for every product; each city's Sourcing changes its own in Settings (D-018).
 - A Sourcing login sees one city only. A backup from another city needs an Admin to change their city first (**Sourcing team**), or must be an Admin.
 - Keep outside the app, one per city: a supplier phone list, and that night's indent file. You need both if the app is down.
 
@@ -69,7 +69,7 @@ First check: open `____/api/health` on mobile data. `"ok":true` means the server
 
 > Pluckk: the app was down tonight. Your order is the one we confirmed here on WhatsApp. Please ignore the app's order alert for tonight.
 
-If the server was down in the last minutes of bidding and came back quickly, an Admin can give suppliers another chance: **Re-open bidding**, and type the minutes. It deletes every award and all Round 2 activity for that indent, so do it before suppliers start buying.
+If the server was down in the last minutes of bidding and came back quickly, Sourcing or an Admin can give suppliers another chance: **Re-open bidding**, and type the minutes. It deletes every award and all Round 2 activity for that indent, so do it before suppliers start buying.
 
 **Server on call**
 1. Production (EC2): restart steps ____, logs ____, uptime alert goes to ____ (T-027).
@@ -84,7 +84,7 @@ If the server was down in the last minutes of bidding and came back quickly, an 
 | Indent should not run, nothing awarded yet | **Cancel indent** with a reason. Suppliers who quoted are told. |
 | Wrong file, some lines awarded | You cannot cancel. Call the suppliers who won, then replace the indent. |
 | Uploaded late, lines close tomorrow | Collect quotes, then **Close all open lines now** at the time you choose. It awards immediately. Tell suppliers the time first. |
-| Closed bidding too early | Admin: **Re-open bidding** with minutes. Left empty, it closes at the next normal cut-off, which may be tomorrow. |
+| Closed bidding too early | **Re-open bidding** with minutes. Left empty, it closes at the next normal cut-off, which may be tomorrow. |
 | Round 2 stopped by mistake | **Open Round 2 for all gaps**. The suppliers who were waiting must apply again. |
 | Accepted the wrong Round 2 offer | There is no undo for staff. Ask the supplier to report a shortfall in **My orders**; the item is short again. |
 

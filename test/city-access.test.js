@@ -68,6 +68,7 @@ test('FR-37 AC2/AC3/AC5: Sourcing and suppliers pick their cities and see and ac
   assert.deepEqual([board.city, board.indent.id, board.needs_cities], ['Pune', pune.id, false], 'AC2: Mumbai not shown');
   assert.deepEqual(board.my_cities.map((c) => c.name), ['Pune']);
   assert.equal((await call('POST', '/api/staff/window/lock', buyer, { indent_id: mum.id })).status, 403, 'AC2: action refused');
+  assert.equal((await call('POST', '/api/staff/window/reopen', buyer, { indent_id: mum.id })).status, 403, 'AC2 / FR-12: re-open refused for another city');
   assert.equal((await call('POST', '/api/staff/sos', buyer, { indent_id: mum.id, sku_code: 'PLK-VEG-POT-01' })).status, 403);
   assert.equal((await call('GET', `/api/staff/indents/${mum.id}/po.csv`, buyer)).status, 403, 'AC2: export refused');
   assert.equal((await call('GET', `/api/staff/indents/${mum.id}/summary.csv`, buyer)).status, 403);

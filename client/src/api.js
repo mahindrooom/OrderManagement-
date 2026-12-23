@@ -72,7 +72,10 @@ export function useLiveBoard(restPath, onAlert, city) {
     const s = session.get();
     const socket = io({ auth: { token: s?.token, city }, transports: ['websocket', 'polling'] });
     socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      if (reason === 'io server disconnect') socket.connect(); // this login has ended: the refusal below shows the login page (FR-46 AC5)
+    });
     socket.on('connect_error', (e) => {
       setConnected(false);
       if (e.message === 'unauthorized') onUnauthorized();
@@ -130,6 +133,16 @@ export async function syncPush() {
     if (sub && Notification.permission === 'granted') await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
   } catch {
     /* best effort */
+  }
+}
+
+/** This device's push endpoint, so a sign-out can stop its alerts (FR-46 AC5). */
+export async function pushEndpoint() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    return (await reg?.pushManager.getSubscription())?.endpoint;
+  } catch {
+    return undefined;
   }
 }
 

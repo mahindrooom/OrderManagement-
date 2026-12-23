@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import jwt from 'jsonwebtoken';
 import { io as ioClient } from 'socket.io-client';
 import { config } from '../server/config.js';
 import { createApp } from '../server/app.js';
@@ -174,13 +175,64 @@ test('T-032 NFR Security: socket "refresh" spam does not rebuild a board per mes
   assert.ok(boards <= 3, `${boards} boards for 200 refreshes`);
 });
 
-test('FR-46 AC3 + T-032: signing out also stops that user\'s phone alerts on every device', async (t) => {
+test('FR-46 AC5 + T-032: signing out ends only this device and its phone alerts; "all devices" ends every login and alert', async (t) => {
   const { engine, call, login } = await boot(t);
-  const desk = await login(DESK);
-  const id = (await call('GET', '/api/auth/me', { token: desk })).json.user.id;
-  await engine.store.put('subscriptions', { id: 's1', endpoint: 'https://fcm.googleapis.com/shop-phone', keys: { p256dh: 'x', auth: 'y' }, user_id: id, role: 'SOURCING', vendor_id: null });
+  const [desk, phone, lost] = [await login(DESK), await login(DESK), await login(DESK)];
+  const alerts = (token, name) => call('POST', '/api/push/subscribe', { token, body: { subscription: { endpoint: `https://fcm.googleapis.com/${name}`, keys: { p256dh: 'x', auth: 'y' } } } });
+  for (const [token, name] of [[desk, 'desk'], [phone, 'phone'], [lost, 'lost']]) assert.equal((await alerts(token, name)).status, 200);
+  const left = () => engine.store.all('subscriptions').map((s) => s.endpoint.split('/').pop()).sort();
+  const me = async (token) => (await call('GET', '/api/auth/me', { token }));
+  const renewed = (await me(desk)).json.token;
+
   assert.equal((await call('POST', '/api/auth/logout', { token: desk })).status, 200);
-  assert.equal(engine.store.all('subscriptions').filter((s) => s.user_id === id).length, 0);
+  assert.equal((await me(desk)).status, 401, 'this device is signed out');
+  assert.equal((await me(renewed)).status, 401, 'also a renewed token of the same login');
+  assert.equal((await me(phone)).status, 200, 'the phone stays signed in');
+  assert.deepEqual(left(), ['lost', 'phone'], 'only this device stops getting alerts');
+
+  assert.equal((await call('POST', '/api/auth/logout', { token: (await me(phone)).json.token, body: { all: true } })).status, 200);
+  assert.equal((await me(lost)).status, 401, 'the lost phone is signed out');
+  assert.equal((await me(desk)).status, 401, 'a login ended before stays ended');
+  assert.deepEqual(left(), [], 'no alerts to any device');
+  assert.equal((await me(await login(DESK))).status, 200, 'a fresh sign-in works');
+});
+
+test('FR-46 AC5 (QA T-040): "all devices" cuts off a lost phone that has the app open; a login ended earlier stays ended; a phone\'s old alerts stop', async (t) => {
+  const { ctx, engine, base, call, login } = await boot(t);
+  const [desk, lost, tablet] = [await login(DESK), await login(DESK), await login(DESK)];
+  const id = (await call('GET', '/api/auth/me', { token: desk })).json.user.id;
+  const open = async (token) => {
+    const s = ioClient(base, { auth: { token }, transports: ['websocket'], reconnection: false });
+    t.after(() => s.close());
+    await new Promise((r) => s.once('board', r));
+    return s;
+  };
+  const [phone, own, other] = [await open(lost), await open(desk), await open(await login(ADMIN.email))];
+  const gone = new Promise((r) => phone.once('disconnect', r));
+
+  // an alert saved before logins had ids: the phone names it when it signs out
+  const old = { id: 'old', endpoint: 'https://fcm.googleapis.com/old', keys: { p256dh: 'x', auth: 'y' }, user_id: id, role: 'SOURCING', vendor_id: null };
+  await engine.store.put('subscriptions', old);
+  await engine.store.put('subscriptions', { ...old, id: 'not-mine', endpoint: 'https://fcm.googleapis.com/not-mine', user_id: 'someone-else' });
+  for (const endpoint of [old.endpoint, 'https://fcm.googleapis.com/not-mine']) {
+    const token = await login(DESK);
+    await call('POST', '/api/auth/logout', { token, body: { endpoint } });
+  }
+  assert.deepEqual(engine.store.all('subscriptions').map((s) => s.id), ['not-mine'], 'its own old alerts stop, nobody else\'s');
+
+  // a login from before logins had ids (no sid) can still be signed out, and only that one
+  const [legacy, legacy2] = [60, 120].map((ago) => jwt.sign({ sub: id, v: 0, iat: Math.floor(Date.now() / 1000) - ago }, ctx.auth.secret, { expiresIn: '1h' }));
+  assert.equal((await call('GET', '/api/auth/me', { token: legacy })).status, 200, 'nobody is signed out by the update');
+  await call('POST', '/api/auth/logout', { token: legacy });
+  await call('POST', '/api/auth/logout', { token: tablet });
+  assert.equal((await call('GET', '/api/auth/me', { token: legacy })).status, 401, 'ended before the tablet, still ended');
+  assert.equal((await call('GET', '/api/auth/me', { token: legacy2 })).status, 200, 'another old login stays');
+  assert.equal((await call('GET', '/api/auth/me', { token: tablet })).status, 401);
+  assert.ok(phone.connected && own.connected, 'one-device sign-outs leave the others live');
+
+  assert.equal((await call('POST', '/api/auth/logout', { token: desk, body: { all: true } })).status, 200);
+  assert.equal(await Promise.race([gone, new Promise((r) => setTimeout(r, 1500, 'still connected'))]), 'io server disconnect');
+  assert.ok(other.connected, 'other users stay live');
 });
 
 test('FR-40 AC5 + FR-41: a supplier whose city was removed sees no indent of another city', async (t) => {

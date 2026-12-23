@@ -4,7 +4,7 @@ import { api, download } from '../api.js';
 import UploadModal from './UploadModal.jsx';
 import { Badge, Button, Card, Empty, Field, Modal, StatusBadge, cx, inputCls, inr, ist, istTime, pct, qty, useAction, useCountdown } from '../ui.jsx';
 
-export default function LiveIndent({ board, isAdmin, alerts, goR2 }) {
+export default function LiveIndent({ board, alerts, goR2 }) {
   const [upload, setUpload] = useState(false);
   if (!board) return <div className="py-20 text-center text-sm text-slate-500">Loading…</div>;
   if (!board.indent)
@@ -23,7 +23,7 @@ export default function LiveIndent({ board, isAdmin, alerts, goR2 }) {
     );
   return (
     <div className="space-y-4">
-      <Header board={board} isAdmin={isAdmin} onUpload={() => setUpload(true)} goR2={goR2} />
+      <Header board={board} onUpload={() => setUpload(true)} goR2={goR2} />
       <Kpis board={board} />
       {alerts.filter((a) => a.severity === 'critical').length > 0 && (
         <Card className="border-red-200 bg-red-50 p-3">
@@ -46,7 +46,7 @@ export default function LiveIndent({ board, isAdmin, alerts, goR2 }) {
   );
 }
 
-function Header({ board, isAdmin, onUpload, goR2 }) {
+function Header({ board, onUpload, goR2 }) {
   const { indent } = board;
   const w = indent.window;
   const open = w.status !== 'LOCKED';
@@ -105,11 +105,9 @@ function Header({ board, isAdmin, onUpload, goR2 }) {
             <Button variant="warning" onClick={goR2}>
               Gaps & Round 2
             </Button>
-            {isAdmin && (
-              <Button variant="secondary" onClick={() => setReopen(true)}>
-                <Unlock className="size-4" /> Re-open bidding
-              </Button>
-            )}
+            <Button variant="secondary" onClick={() => setReopen(true)}>
+              <Unlock className="size-4" /> Re-open bidding
+            </Button>
           </>
         )}
         <Button variant="secondary" busy={busy === 'po'} onClick={() => run('po', () => download(`/staff/indents/${indent.id}/po.csv`, `PO-${indent.number}.csv`))}>

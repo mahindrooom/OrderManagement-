@@ -41,3 +41,5 @@
 | T-036 | Go-live night and week-1 daily review | D-012 | Om | todo |
 | T-037 | Baseline fill rate + late drop-outs from WhatsApp ordering | D-012, BRD metrics | Om | todo |
 | T-038 | Close QA test gaps: city refusals + alert routing (T-013), Round 2 close/review, FR-46 sign-in as someone else; fix: Sourcing whose city was removed is asked to pick again | FR-37, FR-38, FR-46, FR-50, D-012 | claude | done |
+| T-039 | Daily prices set the target price for that night's indent (Q-8) | FR-51, FR-04 | - | todo |
+| T-040 | Sign out ends the login on that device only (Q-9) | FR-46 | claude | done |
