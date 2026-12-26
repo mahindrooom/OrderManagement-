@@ -273,6 +273,13 @@ export default function Login({ onLogin }) {
             <div className="space-y-3">
               <GoogleButton clientId={methods.google_client_id} onLogin={onLogin} onError={onGoogleError} />
               <p className="text-center text-xs text-slate-500">Pluckk staff: the Google account your Admin added. Suppliers: the Google account with the email you gave Pluckk.</p>
+              <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                <b>Account not in the list?</b> It is signed out in this browser. Open{' '}
+                <a href="https://accounts.google.com" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">
+                  accounts.google.com
+                </a>
+                , tap your profile picture, sign in to that account, then come back and try again.
+              </p>
               {IN_APP_BROWSER && (
                 <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   <ExternalLink className="size-4 shrink-0" />

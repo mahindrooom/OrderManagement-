@@ -144,6 +144,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC4: The login screen shows the email-code form only when the server can send codes (SMTP_URL set, or dev mode).
 - AC5: Once an account has signed in with Google, a later token for the same email but a different Google `sub` is refused (403).
 - AC6: An @pluckk.in / @pluckk.co.in email is accepted only from that domain's Google Workspace (`hd` claim equals the email's domain); otherwise 403.
+- AC7 (owner 2026-12-26): The button keeps Chrome's account list. That list leaves out accounts that are signed out in the browser, so a note under the button says how to sign in to one that is missing.
 
 ### FR-31 Demo logins (Traces: BR-01; D-006)
 - While DEMO_LOGINS is set, the login page offers one button per email; one tap signs in, no passcode (D-006 amended). The role comes from the email as usual (FR-01).

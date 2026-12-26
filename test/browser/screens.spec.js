@@ -91,9 +91,11 @@ test('FR-46 AC5: "all devices" signs out a lost phone that has the app open; wit
   await expect(lost.getByRole('button', { name: 'Already a supplier' }), 'the lost phone goes to the login page by itself').toBeVisible({ timeout: 3000 });
 });
 
-test('FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {
+test('FR-03 AC7 + FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, applies, and then sees "under approval" with the form link', async ({ browser }) => {
   const page = await openPage(browser, devices['Pixel 7']);
   await page.goto('/');
+  await expect(page.getByText('Account not in the list?'), 'FR-03 AC7').toBeVisible();
+  await expect(page.getByRole('link', { name: 'accounts.google.com' })).toHaveAttribute('href', 'https://accounts.google.com');
   await page.evaluate(() => (window.__googleEmail = 'new.vendor@gmail.com'));
   await page.getByRole('button', { name: 'Sign in with Google (test)' }).click();
   await expect(page.getByText('Apply to supply Pluckk'), 'FR-32 AC1 unknown Google sign-in opens the application').toBeVisible();
