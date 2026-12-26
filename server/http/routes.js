@@ -130,10 +130,11 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     const guess = cities.find((c) => (req.file?.originalname || '').toLowerCase().includes(c.toLowerCase()));
     const city = cities.find((c) => c.toLowerCase() === String(req.body?.city || '').toLowerCase()) || guess || cities[0];
     const timing = engine.planTiming(out.rows, city);
+    const cfgCity = findCity(engine.settings(), city);
     const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r, { city }).length }));
     const noSupplier = rows.filter((r) => r.catalogue_vendors === 0).length;
     if (noSupplier) out.warnings.push(`${noSupplier} line(s) are not in any ${city} supplier's catalogue yet — nobody will see them until a catalogue includes them.`);
-    return { ...out, rows, city, cities, blocked: cityGap(findCity(engine.settings(), city)), filename: req.file?.originalname || null };
+    return { ...out, rows, city, cities, delivery_hub: cfgCity?.delivery_hub, blocked: cityGap(cfgCity), filename: req.file?.originalname || null };
   }));
 
   r.post('/staff/indents', staff, wrap(async (req) => {

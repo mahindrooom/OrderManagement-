@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { Badge, Button, Field, Modal, cx, inputCls, inr, qty, useAction } from '../ui.jsx';
 
 // Upload → preview (city, per-line cut-off, supplier coverage) → publish.
-export default function UploadModal({ onClose, settings, myCities }) {
+export default function UploadModal({ onClose, myCities }) {
   const [busy, run] = useAction();
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -21,7 +21,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
     if (r) {
       setPreview(r);
       setCity(r.city);
-      setHub((settings.cities || []).find((x) => x.name === r.city)?.delivery_hub || '');
+      setHub(r.delivery_hub || '');
     }
   };
   const rows = preview ? (showAll ? preview.rows : preview.rows.slice(0, 60)) : [];

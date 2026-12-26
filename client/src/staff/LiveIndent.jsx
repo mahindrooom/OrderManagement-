@@ -18,7 +18,7 @@ export default function LiveIndent({ board, alerts, goR2 }) {
             </Button>
           </div>
         </Empty>
-        {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} myCities={board.my_cities} />}
+        {upload && <UploadModal onClose={() => setUpload(false)} myCities={board.my_cities} />}
       </>
     );
   return (
@@ -41,7 +41,7 @@ export default function LiveIndent({ board, alerts, goR2 }) {
         </Card>
       )}
       <ItemsTable board={board} />
-      {upload && <UploadModal onClose={() => setUpload(false)} settings={board.settings} myCities={board.my_cities} />}
+      {upload && <UploadModal onClose={() => setUpload(false)} myCities={board.my_cities} />}
     </div>
   );
 }

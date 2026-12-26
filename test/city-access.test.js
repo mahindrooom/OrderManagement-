@@ -288,6 +288,7 @@ test('FR-45 AC3: city details cannot be empty; no indent for a city without a de
   await engine.createIndent(ADMIN, { rows: rows(10), city: 'Mumbai' });
   assert.equal(engine.activeIndent('Mumbai').delivery.hub, 'Turbhe', 'a complete city is not held up');
   assert.equal((await call('PUT', '/api/staff/cities/Pune', buyer, { delivery_hub: 'Hadapsar DC' })).status, 200, 'Sourcing fills it in');
+  assert.equal((await call('POST', '/api/staff/indents/preview', buyer, { rows: rows(10), city: 'Pune' })).json.delivery_hub, 'Hadapsar DC', 'the upload screen gets the hub as saved now');
   assert.equal((await publish({ replace: true, delivery_hub: '  ' })).status, 200);
   assert.equal(engine.activeIndent('Pune').delivery.hub, 'Hadapsar DC');
   assert.equal((await call('POST', '/api/staff/indents/preview', buyer, { rows: rows(10), city: 'Pune' })).json.blocked, undefined);
