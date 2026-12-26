@@ -288,8 +288,8 @@ function CitiesEditor({ cities, onChange, disabled, fixed }) {
             </div>
           </div>
           <div className="mt-2">
-            <Field label="Delivery hub">
-              <input className={inputCls} value={c.delivery_hub} onChange={(e) => upd(i, { delivery_hub: e.target.value })} placeholder="DC / mandi gate address" />
+            <Field label="Delivery hub" hint={c.delivery_hub ? undefined : 'No indent can go out for this city until this is filled in.'}>
+              <input className={inputCls} required={fixed} value={c.delivery_hub} onChange={(e) => upd(i, { delivery_hub: e.target.value })} placeholder="DC / mandi gate address" />
             </Field>
           </div>
           <div className="mt-3">

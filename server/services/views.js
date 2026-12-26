@@ -131,7 +131,6 @@ export function publicSettings(s, cities) {
   const keep = cities && new Set(cities.map((c) => c.toLowerCase()));
   return {
     close_time_ist: s.close_time_ist,
-    delivery_hub: s.delivery_hub,
     cities: keep ? s.cities.filter((c) => keep.has(c.name.toLowerCase())) : s.cities,
     arrival_cutoff_ist: s.arrival_cutoff_ist,
     max_over_target_pct: s.max_over_target_pct,

@@ -135,3 +135,8 @@
 - Decision: Sourcing = added by an Admin on the Sourcing team tab (any email). SOURCING_EMAILS (D-005) stays for the test Gmail until the demo logins go (T-026). STAFF_DOMAINS now only means "must be that domain's Google Workspace account".
 - Existing @pluckk Sourcing users are marked as added once, at the first start with this rule, so nobody working today is locked out; Admin switches off anyone who should not have access.
 - Affects: FR-01, FR-03 AC1/AC6, FR-43 AC4, DS-008. Supersedes: the email-domain rule for Sourcing (FR-01)
+
+## D-021 No indent for a city whose details are incomplete - 2026-12-26 - Accepted
+- Context: a city without a delivery hub silently used the Navi Mumbai address. Owner: every detail of every city must be filled in before indents go live, nothing can be empty.
+- Decision: city details cannot be emptied, and an indent for a city without a hub is refused. Checked per city, so an unfinished city stops neither the others nor the Admin's other settings (our reading; the owner was told 2026-12-26 and can ask for all cities at once). The all-cities default hub is removed.
+- Affects: FR-45 AC3, FR-05, FR-24, T-036

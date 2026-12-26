@@ -11,9 +11,9 @@
 - Fill rate at cut-off and final fill rate at or above the WhatsApp-era baseline (T-037) by the end of week 2.
 
 ## Status
-- Last test run: 2026-12-23, local, before the T-041 push: npm test 97/97 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
+- Last test run: 2026-12-23, T-041 (e2030fe, GitHub Actions green and live): npm test 97/97 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
 - Trace gaps: none. `npm test` fails when a PRD requirement or AC has no test naming it (T-023, 2026-12-21).
-- Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas, demo logins on).
+- Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas). Google sign-in works for staff and suppliers (owner checked 2026-12-23); only an Admin gives Sourcing access (D-020). Demo logins are still on: anyone with the link can enter as Admin until T-026.
 - Tracker page: https://claude.ai/artifact/NCVLk1RD1XWU1iVqA5ku7r (artifact slug abaa8f07-365a-499d-a1d4-453f4aba9775; after `roadmap.py`, republish `.project/roadmap/index.html` to it)
 
 ## Milestones
@@ -32,10 +32,10 @@
 | T-022 | M0 | Browser test of a full night (Playwright, phone and desktop): upload indent, supplier quotes, cut-off award, release, Round 2 accept, PO CSV | Runs in CI, green | T-021 |
 | T-023 | M0 | Trace gate: CI fails if a Built FR has no test named after it; add tests for FR-35 and FR-39 | Trace report shows zero gaps | T-021 |
 | T-024 | M0 | QA sign-off of T-004, T-013, T-019, T-020 (spec-qa-auditor) | Auditor report: no FAIL, no blocking drift | - |
-| T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | Om |
+| T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | - |
 | T-026 | M1 | Change the exposed Atlas password and JWT_SECRET; empty DEMO_LOGINS | Live login page shows no demo buttons; an old token is refused | Om |
 | T-027 | M3 | Move to EC2 (D-016): HTTPS on a Pluckk domain, one process restarted on reboot, TRUST_PROXY measured, repeatable deploy of a CI-green commit, uptime alert on /api/health, backup restorable | Live URL on EC2 passes the night test; one backup restored into a scratch database | EC2 access, domain |
-| T-028 | M1 | City settings: "Mumbai" name, delivery hubs, 05:00 cut-off for every product group to start | Live Settings match Q-3; timing tests green | Hub addresses for Pune and Bangalore |
+| T-028 | M1 | City settings: each city's Sourcing personnel set their own delivery hub, cut-off, arrival time and product rules (built and tested, FR-45; city names stay with Admin) | FR-45 tests green, audited in QA-T-018; live site shows Mumbai, Pune, Bangalore. Closed by owner 2026-12-26; filling in the live values moved to T-036 | - |
 | T-029 | M2 | Z1: Zoho onboarding form webhook creates the pending application (no bank/KYC fields) | FR-34 tests with a recorded Zoho payload; wrong secret refused | Q-6 |
 | T-015 | M2 | W1: new suppliers from the WMS vendor-creation emails via vendorportal@ + Apps Script | Tests replay the sample emails; unreadable email lands in "needs a look" | Q-5 |
 | T-017 | M2 | W2: GRNs from WMS emails; "Delivered vs awarded" KPI | Tests replay the sample GRN emails | Q-5 |
@@ -43,21 +43,22 @@
 | T-039 | M2 | Daily prices: the day's price list sets each SKU's target price for that night's indent | FR tests for upload, matching by SKU code, and a warning when prices are not from today | Q-8 |
 | T-040 | M2 | Sign out ends the login on that device only | FR-46 tests: the other device stays signed in and keeps its alerts | - |
 | T-041 | M2 | Only people an Admin added can sign in as Sourcing | FR-43 AC4 test: a Pluckk account that was not added is refused; today's Sourcing people keep access | - |
+| T-042 | M2 | An indent is refused until its city's name, times and delivery hub are filled in | FR-45 AC3 test: no hub, no indent; the active indent stays; other cities go ahead | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
 | T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | T-026 (demo Admin login is the one remaining high; owner 2026-12-21: keep for team testing until T-026) |
-| T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | T-025 |
-| T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | T-025 |
+| T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | Om (Google sign-in is ready) |
+| T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one | Om: the launch suppliers and their Google emails |
 | T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with each city's Sourcing personnel | T-027 (EC2 steps) |
 | T-038 | M3 | Close the test gaps the QA audits found (city refusals for Round 2 close/review, apply, upload, indent detail; cut-off, Round 2 and push alerts by city; FR-38 AC1/AC3; FR-46 sign-in as someone else); fix: a Sourcing user whose city was removed is asked to pick again | Each gap has a named test; trace gate green | - |
 | T-037 | M3 | Baseline: fill rate and late drop-outs from the last 2 weeks of WhatsApp ordering | Numbers recorded in this file under Goal | Om |
-| T-036 | M4 | Go-live night: first indent through the app; WhatsApp only as fallback in week 1; daily KPI and audit review | Night-1 indent awarded and PO exported | M3 gate |
+| T-036 | M4 | Go-live night: before it, each city's Sourcing person fills in the hub (no indent without it, T-042) and removes any old test product rules in Settings; first indent through the app; WhatsApp only as fallback in week 1; daily KPI and audit review | Night-1 indent awarded and PO exported | M3 gate |
 | T-010 | - | Dropped: WMS API onboarding, replaced by the email intake (T-015) | - | - |
 
 ## Owner decisions
 | Q | Decision needed | Today | Blocks | Status |
 |---|---|---|---|---|
 | Q-1 | Move Render to an always-on paid plan (D-003 keeps free until you say) | Owner 2026-12-22: no; production goes on Pluckk's EC2 once everything is ready (D-016, T-027) | - | answered |
-| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Owner 2026-12-23: all three cities on 6 Jan (D-018). Seniors' confirmation not recorded; hubs for Pune and Bangalore are in T-028 | - | answered |
+| Q-2 | Launch cities: all three on 6 Jan, or Mumbai first | Owner 2026-12-23: all three cities on 6 Jan (D-018). Seniors' confirmation not recorded; each city's Sourcing personnel enter their own hub (T-028) | - | answered |
 | Q-3 | Real cut-off and arrival times per city and product group | Owner 2026-12-23: start with 05:00 for every city and product group; each city's Sourcing person changes their own city later in Settings (already built, FR-45). Arrival stays at the app's default 08:30 until they change it | - | answered |
 | Q-4 | Who uploads the indent (~00:30) and reviews Round 2 (~06:00), and their backups | Owner 2026-12-23: each city's own Sourcing personnel do all of it: upload, Round 2 review and backup | - | answered |
 | Q-5 | vendorportal@ mailbox CC'd on vendor-creation and GRN emails; 2-3 samples of each; sender address | Not set up; owner 2026-12-22: mailbox not created yet, will tell | M2 | open |

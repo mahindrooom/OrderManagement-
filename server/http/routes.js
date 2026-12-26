@@ -5,6 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import { AppError } from '../services/engine.js';
 import { readIndentFile, validateIndentRows, normaliseKeys, groupKey } from '../domain/indentParse.js';
+import { cityGap, findCity } from '../domain/timing.js';
 import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
 import { publicUser, resolveRole } from '../services/auth.js';
 import { round2, round3, splitAwards } from '../domain/allocation.js';
@@ -132,7 +133,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r, { city }).length }));
     const noSupplier = rows.filter((r) => r.catalogue_vendors === 0).length;
     if (noSupplier) out.warnings.push(`${noSupplier} line(s) are not in any ${city} supplier's catalogue yet — nobody will see them until a catalogue includes them.`);
-    return { ...out, rows, city, cities, filename: req.file?.originalname || null };
+    return { ...out, rows, city, cities, blocked: cityGap(findCity(engine.settings(), city)), filename: req.file?.originalname || null };
   }));
 
   r.post('/staff/indents', staff, wrap(async (req) => {

@@ -37,6 +37,9 @@ export function resolveTiming(settings, cityName, item) {
   return { close_time_ist: close, arrival_cutoff_ist: arrival, source };
 }
 
+/** FR-45 AC3 (D-021): what still has to be filled in before this city can publish an indent (cleanCities enforces the rest). */
+export const cityGap = (c) => (c && !c.delivery_hub?.trim() ? `${c.name} has no delivery hub. Fill it in under Settings first.` : undefined);
+
 /** Validate + normalise the cities array from the Settings form. Throws Error(message). */
 export function cleanCities(input) {
   if (!Array.isArray(input)) throw new Error('cities must be a list');

@@ -230,6 +230,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 ### FR-45 Sourcing edits their own city's settings (Traces: FR-37, FR-40; owner request 2026-12-17)
 - AC1: Sourcing changes the bidding cut-off, arrival time, delivery hub and product rules of their own city (Settings -> their city card); the change is logged for that city.
 - AC2: Another city's settings are refused (403) and not shown to them; renaming, adding or removing cities and the global settings (rate ceiling, rating weights, Round 2 auto-open) stay Admin-only.
+- AC3 (owner 2026-12-26, D-021): A city's name, bidding cut-off, arrival time and delivery hub cannot be emptied, and Sourcing cannot save its city without them. An Admin can add a city, or save other settings, while a hub is still missing. While a city has no delivery hub, its indent cannot be published: the upload screen says what to fill in and where, and nothing changes (an active indent stays). Another city that is complete is not held up.
 
 ### FR-46 Installed app: back button and remembered login (Traces: FR-02, FR-35; owner request 2026-12-17; D-011)
 - AC1: In the app, Back returns to the previous screen (tab) instead of closing the app; Back on the first screen behaves as the phone normally does.

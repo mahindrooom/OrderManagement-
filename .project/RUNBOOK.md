@@ -26,7 +26,7 @@ Times are IST. Button names are in **bold**, exactly as on screen.
 **~00:30 Upload**
 1. **Live indent** > **Upload indent** (or **Replace with new indent** if last night's is still showing). Choose the file.
 2. Check the preview before publishing:
-   - the city is right
+   - the city and its delivery hub are right. "Pune has no delivery hub": fill it in under **Settings**, then upload again
    - the number of lines looks normal
    - the "close at" times are right
    - rejected rows: fix the file and choose it again; you cannot publish with rejected rows

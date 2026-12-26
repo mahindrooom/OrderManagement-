@@ -9,7 +9,7 @@
 import crypto from 'node:crypto';
 import { allocate, compositeRating, DEFAULT_WEIGHTS, round2, round3 } from '../domain/allocation.js';
 import { istDate, nextIstTime, parseHHMM, fmtIst } from '../domain/time.js';
-import { resolveTiming, cleanCities, findCity } from '../domain/timing.js';
+import { resolveTiming, cityGap, cleanCities, findCity } from '../domain/timing.js';
 import { groupKey } from '../domain/indentParse.js';
 
 export class AppError extends Error {
@@ -30,9 +30,8 @@ export const DEFAULT_SETTINGS = {
   id: 'settings',
   // Global fallbacks (used when a city has no value)
   close_time_ist: '05:00',
-  delivery_hub: 'Turbhe APMC Gate 2, Navi Mumbai',
   arrival_cutoff_ist: '08:30',
-  // Pune and Bangalore added 2026-12-08 (owner); their delivery hubs are set in Settings.
+  // Pune and Bangalore added 2026-12-08 (owner); their delivery hubs are set in Settings (no indent before that, D-021).
   cities: [
     { name: 'Mumbai', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: 'Turbhe APMC Gate 2, Navi Mumbai', rules: [] },
     { name: 'Pune', close_time_ist: '05:00', arrival_cutoff_ist: '08:30', delivery_hub: '', rules: [] },
@@ -378,7 +377,6 @@ export class Engine {
         if (!parseHHMM(patch.arrival_cutoff_ist)) throw bad('arrival_cutoff_ist must be HH:MM');
         next.arrival_cutoff_ist = patch.arrival_cutoff_ist;
       }
-      if (patch.delivery_hub !== undefined) next.delivery_hub = String(patch.delivery_hub).trim().slice(0, 200);
       if (patch.cities !== undefined) {
         try {
           next.cities = cleanCities(patch.cities);
@@ -386,6 +384,9 @@ export class Engine {
           throw bad(e.message);
         }
         if (!next.cities.length) throw bad('Keep at least one city');
+        // FR-45 AC3: a hub cannot be emptied; a city still waiting for one does not hold up the other settings.
+        const emptied = next.cities.find((c) => cityGap(c) && findCity(s, c.name)?.delivery_hub);
+        if (emptied) throw bad(cityGap(emptied));
       }
       const renamed = patch.cities !== undefined;
       if (patch.max_over_target_pct !== undefined) {
@@ -423,6 +424,7 @@ export class Engine {
       } catch (e) {
         throw bad(e.message);
       }
+      if (cityGap(cities[i])) throw bad(cityGap(cities[i])); // FR-45 AC3
       await this.store.put('meta', { ...s, cities });
       await this.audit(actor, 'CITY_SETTINGS_UPDATED', { title: `${city.name} settings updated`, data: edited, city: city.name });
       return cities[i];
@@ -863,6 +865,7 @@ export class Engine {
       const cityCfg = findCity(s, city) || (city ? null : s.cities[0]);
       if (!cityCfg) throw bad(`Choose a city (${s.cities.map((c) => c.name).join(', ')})`);
       if (!this.canManageCity(actor, cityCfg.name)) throw forbidden(`You do not work in ${cityCfg.name}. Pick it under My cities first.`);
+      if (cityGap(cityCfg)) throw bad(cityGap(cityCfg)); // FR-45 AC3
       const current = this.activeIndent(cityCfg.name);
       if (current && !replace)
         throw conflict(`Indent ${current.number} (${current.city}) is still active. Confirm to archive it and start the new one.`);
@@ -886,7 +889,7 @@ export class Engine {
 
       const date = istDate(now);
       const sameDay = this.store.all('indents').filter((i) => i.business_date === date).length;
-      const hub = String(delivery_hub || cityCfg.delivery_hub || s.delivery_hub).slice(0, 200);
+      const hub = (String(delivery_hub || '').trim() || cityCfg.delivery_hub).slice(0, 200);
       const indent = {
         id: newId('ind'),
         number: `IND-${cityCfg.name.slice(0, 3).toUpperCase()}-${date.replaceAll('-', '')}-${sameDay + 1}`,

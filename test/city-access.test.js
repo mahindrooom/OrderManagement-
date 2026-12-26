@@ -257,6 +257,42 @@ test('FR-45 AC1/AC2: Sourcing edits only their own city settings; global setting
   assert.ok(log.includes('Pune settings updated'), 'AC1 logged for that city');
 });
 
+test('FR-45 AC3: city details cannot be empty; no indent for a city without a delivery hub, other cities go ahead', async (t) => {
+  const { engine, rows, call, login } = await boot(t);
+  const buyer = await login(PUNE_BUYER);
+  await call('PUT', '/api/me/cities', buyer, { cities: ['Pune'] });
+  for (const empty of [{ delivery_hub: '  ' }, { close_time_ist: '' }, { arrival_cutoff_ist: '' }])
+    assert.equal((await call('PUT', '/api/staff/cities/Pune', buyer, empty)).status, 400, `Sourcing cannot save ${JSON.stringify(empty)}`);
+  await assert.rejects(engine.updateSettings(ADMIN, { cities: [CITIES[0], { ...CITIES[1], delivery_hub: '' }] }), /Pune.*delivery hub/, 'nor can Admin');
+  await assert.rejects(engine.updateSettings(ADMIN, { cities: [CITIES[0], { ...CITIES[1], name: '' }] }), /needs a name/);
+
+  const publish = (body) => call('POST', '/api/staff/indents', buyer, { rows: rows(10), city: 'Pune', ...body });
+  assert.equal((await publish()).status, 200);
+  const active = engine.activeIndent('Pune').id;
+  // saved before this rule: Pune without a hub
+  await engine.store.put('meta', { ...engine.settings(), delivery_hub: 'Navi Mumbai', cities: [CITIES[0], { ...CITIES[1], delivery_hub: '' }] });
+  // an unfinished city does not stop Admin's other settings, and a new city may wait for its Sourcing person
+  const unfinished = [...engine.settings().cities, { ...CITIES[1], name: 'Bangalore', delivery_hub: '' }];
+  await engine.updateSettings(ADMIN, { max_over_target_pct: 10, cities: unfinished });
+  assert.match((await call('POST', '/api/staff/indents/preview', buyer, { rows: rows(10), city: 'Pune' })).json.blocked, /Pune.*delivery hub.*Settings/, 'the upload screen says why');
+  const kept = () => [engine.store.all('skus').length, engine.store.all('indents').length];
+  const before = kept();
+  const newSku = validateIndentRows([{ sku_code: 'NEW-1', item_name: 'New', unit: 'kg', required_qty: 1 }], engine.skuMap()).rows;
+  for (const body of [{ replace: true, rows: newSku }, { replace: true, delivery_hub: 'typed at upload' }]) {
+    const r = await publish(body);
+    assert.equal(r.status, 400);
+    assert.match(r.json.error, /Pune.*delivery hub.*Settings/);
+  }
+  assert.equal(engine.activeIndent('Pune').id, active, 'the active indent stays');
+  assert.deepEqual(kept(), before, 'nothing else is saved');
+  await engine.createIndent(ADMIN, { rows: rows(10), city: 'Mumbai' });
+  assert.equal(engine.activeIndent('Mumbai').delivery.hub, 'Turbhe', 'a complete city is not held up');
+  assert.equal((await call('PUT', '/api/staff/cities/Pune', buyer, { delivery_hub: 'Hadapsar DC' })).status, 200, 'Sourcing fills it in');
+  assert.equal((await publish({ replace: true, delivery_hub: '  ' })).status, 200);
+  assert.equal(engine.activeIndent('Pune').delivery.hub, 'Hadapsar DC');
+  assert.equal((await call('POST', '/api/staff/indents/preview', buyer, { rows: rows(10), city: 'Pune' })).json.blocked, undefined);
+});
+
 const spyAlerts = (engine) => {
   const sent = [];
   const orig = engine.notifier.vendors.bind(engine.notifier);

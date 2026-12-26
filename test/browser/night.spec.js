@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
-import { SOURCING, SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER, openPage } from './server.js';
+import { ADMIN, SOURCING, SUPPLIERS, PUNE_SOURCING, PUNE_SUPPLIER, openPage } from './server.js';
 
 const POT = 'Potato Agra Fresh';
 const phone = devices['Pixel 7'];
@@ -89,13 +89,30 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
 });
 
 // Runs after the Mumbai night (same server and clock: 05:01 IST, 1 Dec), so this Pune indent closes at 05:00 on 2 Dec.
-test('FR-50 AC1/AC2/AC3: Round 2 shows Complete once every gap is filled; then closed for good with confirm, time and who', async ({ browser }) => {
+test('FR-45 AC3 + FR-50 AC1/AC2/AC3: no indent until the hub is filled in; Round 2 shows Complete once every gap is filled; then closed for good with confirm, time and who', async ({ browser }) => {
   const desk = await signIn(browser, PUNE_SOURCING);
   await desk.getByRole('radio', { name: 'Pune' }).check();
   await desk.getByRole('button', { name: 'Save cities' }).click();
-  await desk.getByRole('button', { name: 'Upload indent' }).click();
-  await desk.locator('input[type=file]').setInputFiles({ name: 'pune.csv', mimeType: 'text/csv', buffer: Buffer.from('sku_code,required_qty\nPLK-VEG-POT-01,10\n') });
-  await desk.getByRole('button', { name: /Publish 1 lines to Pune suppliers/ }).click();
+  const upload = async () => {
+    await desk.getByRole('button', { name: 'Upload indent' }).click();
+    await desk.locator('input[type=file]').setInputFiles({ name: 'pune.csv', mimeType: 'text/csv', buffer: Buffer.from('sku_code,required_qty\nPLK-VEG-POT-01,10\n') });
+  };
+  const publish = desk.getByRole('button', { name: /Publish 1 lines to Pune suppliers/ });
+  await upload();
+  await expect(desk.getByText('Pune has no delivery hub. Fill it in under Settings first.'), 'FR-45 AC3 says what is missing').toBeVisible();
+  await expect(publish).toBeDisabled();
+  await desk.getByRole('button', { name: 'Cancel' }).click();
+  await desk.getByRole('button', { name: 'Settings', exact: true }).click();
+  const save = desk.getByRole('button', { name: 'Save Pune settings' });
+  await save.click();
+  await expect(desk.getByLabel('Delivery hub'), 'FR-45 AC3 an empty hub is not saved').toBeFocused();
+  await desk.getByLabel('Delivery hub').fill('Hadapsar DC');
+  await save.click();
+  await expect(desk.getByText('Pune settings saved')).toBeVisible();
+  await desk.getByRole('button', { name: 'Live indent' }).click();
+  await upload();
+  await expect(desk.getByLabel('Delivery hub')).toHaveValue('Hadapsar DC');
+  await publish.click();
 
   const v4 = await signIn(browser, PUNE_SUPPLIER, phone);
   const q = card(v4, POT, v4.getByLabel(/Your rate/));
@@ -123,4 +140,26 @@ test('FR-50 AC1/AC2/AC3: Round 2 shows Complete once every gap is filled; then c
   await expect(desk.getByText('Closed for good', { exact: true })).toBeVisible();
   await expect(desk.getByText(/Round 2 was closed for this indent at \d{2}:\d{2} (am|pm) by pune\.desk@pluckk\.in/), 'FR-50 AC3 shows when and by whom').toBeVisible();
   await expect(desk.getByRole('button', { name: /Open Round 2|Close Round 2 for good/ }), 'FR-50 AC3 Open buttons hidden').toHaveCount(0);
+});
+
+test('FR-45 AC3: Admin switching city in the upload window cannot publish with the other city\'s hub', async ({ browser }) => {
+  const admin = await signIn(browser, ADMIN);
+  await admin.getByRole('button', { name: 'Upload indent' }).or(admin.getByRole('button', { name: 'Replace with new indent' })).first().click();
+  await admin.locator('input[type=file]').setInputFiles({ name: 'mumbai.csv', mimeType: 'text/csv', buffer: Buffer.from('sku_code,required_qty\nPLK-VEG-POT-01,10\n') });
+  const hub = admin.getByLabel('Delivery hub');
+  await expect(hub).toHaveValue(/Turbhe/);
+  let release;
+  const held = new Promise((r) => (release = r));
+  await admin.route('**/api/staff/indents/preview', async (r) => (await held, r.continue()));
+  await admin.getByRole('combobox', { name: 'City' }).selectOption('Pune');
+  await expect(admin.getByRole('button', { name: /^Publish/ }), 'not while the new city loads').toBeDisabled();
+  release();
+  await expect(admin.getByRole('button', { name: /^Publish .* to Pune suppliers/ })).toBeVisible();
+  await expect(hub).not.toHaveValue(/Turbhe/);
+  await admin.unroute('**/api/staff/indents/preview');
+  await admin.route('**/api/staff/indents/preview', (r) => r.abort());
+  await admin.getByRole('combobox', { name: 'City' }).selectOption('Mumbai');
+  await expect(admin.getByRole('combobox', { name: 'City' }), 'a failed switch stays on the old city').toHaveValue('Pune');
+  await admin.locator('input[type=file]').setInputFiles({ name: 'corrected.csv', mimeType: 'text/csv', buffer: Buffer.from('unreadable') });
+  await expect(admin.getByRole('button', { name: /^Publish/ }), 'FR-05 a file that cannot be read never publishes the previous one').toHaveCount(0);
 });

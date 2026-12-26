@@ -21,7 +21,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
     if (r) {
       setPreview(r);
       setCity(r.city);
-      setHub((settings.cities || []).find((x) => x.name === r.city)?.delivery_hub || settings.delivery_hub);
+      setHub((settings.cities || []).find((x) => x.name === r.city)?.delivery_hub || '');
     }
   };
   const rows = preview ? (showAll ? preview.rows : preview.rows.slice(0, 60)) : [];
@@ -52,6 +52,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
           onChange={(e) => {
             const f = e.target.files?.[0];
             setFile(f);
+            setPreview(null);
             setShowAll(false);
             load(f, '');
           }}
@@ -65,10 +66,8 @@ export default function UploadModal({ onClose, settings, myCities }) {
                 <select
                   className={inputCls}
                   value={city}
-                  onChange={(e) => {
-                    setCity(e.target.value);
-                    load(file, e.target.value);
-                  }}
+                  disabled={busy === 'pv'}
+                  onChange={(e) => load(file, e.target.value)}
                 >
                   {preview.cities.map((c) => (
                     <option key={c}>{c}</option>
@@ -92,6 +91,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
                 </Badge>
               ))}
             </div>
+            {preview.blocked && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{preview.blocked}</p>}
             {preview.errors.length > 0 && (
               <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                 <b>{preview.errors.length} row(s) rejected — fix the file and upload again:</b>
@@ -153,7 +153,7 @@ export default function UploadModal({ onClose, settings, myCities }) {
               <Button variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
-              <Button busy={busy === 'go'} disabled={!preview.rows.length || preview.errors.length > 0} onClick={publish}>
+              <Button busy={busy === 'go'} disabled={busy === 'pv' || !preview.rows.length || preview.errors.length > 0 || Boolean(preview.blocked)} onClick={publish}>
                 Publish {preview.rows.length} lines to {city} suppliers
               </Button>
             </div>
