@@ -82,7 +82,7 @@
 | Risk | Mitigation |
 |---|---|
 | No pilot: the first real night is launch night | Automated night test (T-022), load test (T-031), every supplier signed in before launch (T-034), WhatsApp fallback in week 1 (T-036) |
-| Suppliers don't open the app at 4-5 AM | Each supplier gets the test alert before launch (T-034); SOS and WhatsApp buttons |
+| Suppliers don't open the app at 4-5 AM | Each supplier gets the test alert with the app closed before launch (T-034); SOS and WhatsApp buttons |
 | Lock-screen alerts fail on real phones | Real-phone check (T-033): the one thing tests cannot prove |
 | Server asleep or down at a cut-off | Production on EC2, always on (D-016), uptime alert (T-027); late lines are awarded on wake |
 | Moving hosts late (EC2) breaks something only seen there | Move by end of M3, not on launch eve; run the browser night test against the EC2 URL; keep Render as fallback until week 1 ends |

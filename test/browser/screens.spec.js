@@ -114,3 +114,32 @@ test('FR-03 AC7 + FR-32 AC1 + FR-34 AC1/AC3: a new vendor signs in with Google, 
   await expect(page.getByRole('link', { name: /Open it/ }), 'FR-34 AC3 with the form link again').toHaveAttribute('href', /^https:\/\/forms\.zohopublic\.in\/.*Email=new\.vendor%40gmail\.com$/);
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0); // no session
 });
+
+test('FR-36 AC4/AC5/AC6: an alert registration with an old server key is replaced; the test alert says what was accepted', async ({ browser }) => {
+  const page = await openPage(browser, devices['Pixel 7']);
+  // Stands in for the browser's push service: starts with a registration made with another key.
+  await page.addInitScript(() => {
+    const make = (name, key) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, options: { applicationServerKey: key },
+      unsubscribe: async () => ((window.__sub = null), true), toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'p', auth: 'a' } }; } });
+    window.__sub = make('old-key', new Uint8Array([4, 1, 2, 3]).buffer);
+    PushManager.prototype.getSubscription = async () => window.__sub;
+    PushManager.prototype.subscribe = async (o) => (window.__sub = make('new-key', o.applicationServerKey.buffer));
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = async () => 'granted';
+  });
+  const registered = [];
+  page.on('request', (r) => r.url().endsWith('/push/subscribe') && registered.push(r.postDataJSON().subscription.endpoint.split('/').pop()));
+  await page.goto('/');
+  await page.getByTitle(SOURCING).click();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => registered.at(-1), 'AC5 replaced on app load').toBe('new-key');
+  await page.getByRole('button', { name: 'Send a test alert' }).click();
+  await expect(page.getByText('Test alert sent to 1 device')).toBeVisible();
+  await page.getByText('Alerts only come when the app is open?').click();
+  await expect(page.getByText(/Allow background activity/), 'FR-36 AC6 steps for a phone that pauses the app').toBeVisible();
+  await page.route('**/api/push/test', (r) => r.fulfill({ json: { sent: 0, failed: 1 } }));
+  await page.getByRole('button', { name: 'Send a test alert' }).click();
+  await expect(page.getByText('The alert was refused for 1 device')).toBeVisible();
+  expect(new Set(registered), 'AC5 the old registration is never used').toEqual(new Set(['new-key']));
+});

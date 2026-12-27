@@ -113,14 +113,22 @@ export function pushSupport() {
   return { ok: true, permission: Notification.permission };
 }
 
+/** FR-36 AC5: this phone's registration, made again if it belongs to a different server key (alerts to it would be refused). */
+async function subscription(reg) {
+  const key = b64ToBytes((await api('/push/public-key')).publicKey);
+  const sub = await reg.pushManager.getSubscription();
+  const used = sub?.options?.applicationServerKey;
+  if (sub && (!used || new Uint8Array(used).join() === key.join())) return sub;
+  await sub?.unsubscribe();
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+
 export async function enablePush() {
   const reg = await navigator.serviceWorker.register('/sw.js');
   await navigator.serviceWorker.ready;
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser/site settings.');
-  const { publicKey } = await api('/push/public-key');
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+  const sub = await subscription(reg);
   await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
   return true;
 }
@@ -129,8 +137,9 @@ export async function enablePush() {
 export async function syncPush() {
   try {
     const reg = await navigator.serviceWorker.getRegistration('/sw.js');
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted') await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    if (!(await reg?.pushManager.getSubscription()) || Notification.permission !== 'granted') return;
+    const sub = await subscription(reg);
+    await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
   } catch {
     /* best effort */
   }

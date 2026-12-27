@@ -14,7 +14,8 @@ const quietLog = { info() {}, warn() {}, error: console.error, log() {} };
 // and deleted the subscription mid-test on fast CI networks). Records each push's endpoint.
 const pushed = [];
 const pushOpts = [];
-const sendPush = async (sub, _payload, opts) => { pushed.push(sub.endpoint); pushOpts.push(opts); return { statusCode: 201 }; };
+let refusePush = false;
+const sendPush = async (sub, _payload, opts) => { if (refusePush) throw Object.assign(new Error('refused'), { statusCode: 403 }); pushed.push(sub.endpoint); pushOpts.push(opts); return { statusCode: 201 }; };
 const CLIENT_ID = 'test-client.apps.googleusercontent.com';
 const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const impostor = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -216,10 +217,13 @@ test('FR-36 AC1/AC2: test alert goes to the caller registered phone; a shared ph
   assert.equal((await post('/push/test', admin)).status, 409, 'no phone registered yet');
   assert.equal((await post('/push/subscribe', admin, { subscription: { ...subscription, endpoint: 'https://169.254.169.254/x' } })).status, 500, 'non push-service hosts are refused');
   await post('/push/subscribe', admin, { subscription });
-  assert.deepEqual((await post('/push/test', admin)).body, { sent: 1 }, 'AC1');
+  assert.deepEqual((await post('/push/test', admin)).body, { sent: 1, failed: 0 }, 'AC1');
   await post('/push/subscribe', sourcing, { subscription }); // same phone, next login re-links it
   assert.equal((await post('/push/test', admin)).status, 409, 'AC2 old login no longer gets this phone');
-  assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1 }, 'AC2 current login does');
+  assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 1, failed: 0 }, 'AC2 current login does');
+  refusePush = true;
+  assert.deepEqual((await post('/push/test', sourcing)).body, { sent: 0, failed: 1 }, 'AC4 a refused alert is not reported as sent');
+  refusePush = false;
   assert.deepEqual(pushed, [subscription.endpoint, subscription.endpoint], 'FR-21 both test alerts went to the registered phone by Web Push');
   assert.deepEqual(pushOpts.map((o) => o.urgency), ['high', 'high'], 'FR-36 AC3 every push is sent with urgency high');
 });

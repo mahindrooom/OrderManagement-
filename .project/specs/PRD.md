@@ -183,6 +183,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: "Turn on alerts" sends a test alert to that phone; once on, "Send a test alert to this phone" is available; POST /push/test sends only to the caller's registered phones (409 if none).
 - AC2: A phone's alert registration follows whoever is signed in on it (re-linked on each app load).
 - AC3: Every push is sent with urgency high (night alerts must not wait for Android Doze).
+- AC4 (T-033, 2026-12-26): The test alert says how many devices the push service accepted it for and how many it refused, and that the message in the app is not the alert itself.
+- AC5 (T-033): A registration made with a different server key is replaced when alerts are turned on and on each app load.
+- AC6 (T-033, 2026-12-27): On Android, steps to stop the phone pausing the app are shown under the test alert.
 
 
 ### FR-37 City-based access: each user works in the cities they pick (Traces: BR-01, BR-02; owner request 2026-12-08; D-009)

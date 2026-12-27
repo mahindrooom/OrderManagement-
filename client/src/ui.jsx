@@ -269,15 +269,36 @@ export function PushPrompt({ compact }) {
       if (on) syncPush();
     });
   }, [support.ok]);
+  const devices = (n) => `${n} device${n === 1 ? '' : 's'}`;
+  const sendTest = async () => {
+    try {
+      const { sent, failed } = await api('/push/test', { method: 'POST' });
+      if (sent) toast({ title: `Test alert sent to ${devices(sent)}`, body: 'Look for "Pluckk alerts are working" in the phone\'s notifications. This message is not the alert.' });
+      if (failed) toast({ severity: 'error', title: `The alert was refused for ${devices(failed)}`, body: 'Open the app on each of your devices, then send the test again.' });
+    } catch (e) {
+      toast({ severity: 'error', title: e.message });
+    }
+  };
   if (state === 'checking') return null;
   if (state === 'on')
     return (
-      <button
-        className="text-xs font-semibold text-brand-700 hover:underline"
-        onClick={() => api('/push/test', { method: 'POST' }).then(() => toast({ title: 'Test alert sent', body: 'It should appear on this phone in a few seconds.' }), (e) => toast({ severity: 'error', title: e.message }))}
-      >
-        Send a test alert to this phone
-      </button>
+      <div className="text-xs">
+        <button className="font-semibold text-brand-700 hover:underline" onClick={sendTest}>
+          Send a test alert to this phone
+        </button>
+        {/android/i.test(navigator.userAgent) && (
+          <details className="mt-2 text-slate-600">
+            <summary className="cursor-pointer">Alerts only come when the app is open?</summary>
+            <p className="mt-1">Your phone is pausing the app. In the phone's Settings, use the search box:</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Search "battery": for Chrome and Pluckk, choose "Allow background activity" or "Don't optimize".</li>
+              <li>Search "auto launch": if it is there, turn it on for Chrome and Pluckk.</li>
+              <li>Turn off power saving mode and restart the phone.</li>
+              <li>Open Pluckk, send a test alert and close the app at once. Still nothing? Tell Pluckk, so they can call you.</li>
+            </ol>
+          </details>
+        )}
+      </div>
     );
   if (state === 'unsupported')
     return compact ? null : <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{support.reason}</div>;
@@ -295,8 +316,7 @@ export function PushPrompt({ compact }) {
           try {
             await enablePush();
             setState('on');
-            await api('/push/test', { method: 'POST' }).catch(() => {});
-            toast({ title: 'Alerts are on', body: 'A test alert was sent to this phone.' });
+            await sendTest();
           } catch (e) {
             toast({ severity: 'error', title: 'Could not turn on alerts', body: e.message });
           } finally {

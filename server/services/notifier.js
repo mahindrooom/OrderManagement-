@@ -97,24 +97,26 @@ export class Notifier {
     return { id: crypto.randomUUID(), at: new Date().toISOString(), severity: msg.severity || 'info', title: msg.title, body: msg.body };
   }
 
-  /** FR-36: a test alert to the caller's own phones; returns how many were registered. */
-  test(user) {
-    return this._push((s) => s.user_id === user.id, { title: 'Pluckk alerts are working', body: 'You will get alerts like this even when the app is closed.', tag: 'test' });
+  /** FR-36 AC4: a test alert to the caller's own phones; returns how many the push service accepted and refused. */
+  async test(user) {
+    const accepted = await Promise.all(this._push((s) => s.user_id === user.id, { title: 'Pluckk alerts are working', body: 'You will get alerts like this even when the app is closed.', tag: 'test' }));
+    const sent = accepted.filter(Boolean).length;
+    return { sent, failed: accepted.length - sent };
   }
 
   _push(filter, msg) {
     const subs = this.store.all('subscriptions').filter(filter);
-    if (!subs.length) return 0;
+    if (!subs.length) return [];
     const payload = JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag || undefined, url: '/', severity: msg.severity || 'info' });
     // Fire-and-forget: never block a business action on a phone being reachable.
     // FR-36: every alert here is time-critical (night bidding), so ask for immediate delivery (Android Doze).
-    for (const sub of subs) {
-      this.sendPush({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' }).catch((err) => {
+    return subs.map((sub) =>
+      this.sendPush({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high', timeout: 10_000 }).then(() => true, (err) => {
         if (err.statusCode === 404 || err.statusCode === 410) this.store.remove('subscriptions', sub.id).catch(() => {});
         else this.log.warn('[push] send failed', err.statusCode || err.message);
-      });
-    }
-    return subs.length;
+        return false;
+      }),
+    );
   }
 }
 

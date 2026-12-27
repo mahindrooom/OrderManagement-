@@ -93,10 +93,10 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     await notifier.subscribe(req.user, req.body?.subscription);
     return { ok: true };
   }));
-  r.post('/push/test', anyone, wrap((req) => {
-    const sent = notifier.test(req.user);
-    if (!sent) throw new AppError(409, 'This login has no phone registered for alerts. Tap "Turn on alerts" first.');
-    return { sent };
+  r.post('/push/test', anyone, wrap(async (req) => {
+    const result = await notifier.test(req.user);
+    if (!result.sent && !result.failed) throw new AppError(409, 'This login has no phone registered for alerts. Tap "Turn on alerts" first.');
+    return result;
   }));
   r.post('/push/unsubscribe', anyone, wrap(async (req) => {
     await notifier.unsubscribe(req.user, req.body?.endpoint);

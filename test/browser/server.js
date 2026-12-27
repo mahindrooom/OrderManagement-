@@ -37,7 +37,7 @@ if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])))
   let now = Date.parse('2026-11-30T19:00:00Z'); // 00:30 IST, 1 Dec 2026
   const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); // plays Google's signing key
   const jwk = { ...google.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
-  const ctx = await createApp(cfg, { clock: () => now, log: { info() {}, warn() {}, error: console.error, log() {} }, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }) });
+  const ctx = await createApp(cfg, { clock: () => now, log: { info() {}, warn() {}, error: console.error, log() {} }, fetchJwks: async () => ({ keys: [jwk], maxAge: 3600 }), sendPush: async () => ({ statusCode: 201 }) }); // never a real push service
 
   // Night setup the browser test does not exercise: three Mumbai potato/onion suppliers and one Pune potato supplier (Sourcing picks its city on screen).
   const admin = { id: 'setup', email: ADMIN, role: 'ADMIN' };
