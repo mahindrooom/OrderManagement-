@@ -28,14 +28,14 @@
 | T-023 | Trace gate in CI; tests for FR-35 and FR-39 | D-012, FR-35, FR-39 | claude | done |
 | T-024 | QA sign-off of T-004, T-013, T-019, T-020 | D-012 | claude | done |
 | T-025 | Google sign-in on (OAuth client, GOOGLE_CLIENT_ID in Render) | FR-03, D-004 | Om | done |
-| T-026 | Change Atlas password + JWT_SECRET; empty DEMO_LOGINS | FR-31, D-006, NFR Security | Om | todo |
+| T-026 | Change Atlas password + JWT_SECRET; empty DEMO_LOGINS | FR-31, D-006, NFR Security | Om | doing |
 | T-027 | Move to EC2: HTTPS, one process, TRUST_PROXY, CI-green deploy, uptime alert, backups (D-016) | NFR Availability, NFR Persistence, D-016 | - | todo |
 | T-028 | City settings: Sourcing sets its own city's hub and times (Q-2, Q-3) | FR-24, FR-37, FR-45 | - | done |
 | T-029 | Z1: Zoho form webhook creates the pending application (Q-6) | FR-34, D-008 | - | todo |
 | T-030 | B4: bulk SKU master update by CSV | FR-51, FR-04, FR-25 | claude | done |
 | T-031 | Load and timing test (2x suppliers, cut-off on time, restart) | NFR Latency, NFR Time, NFR Persistence | claude | review |
 | T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | claude | review |
-| T-033 | Real-phone check: alerts, Back, remembered login (1 Android, 1 iPhone) | FR-35, FR-36, FR-46 | Om | doing |
+| T-033 | Real-phone check: alerts, Back, remembered login (1 Android, 1 iPhone) | FR-35, FR-36, FR-46 | Om | done |
 | T-034 | Every launch supplier signed in once + test alert | FR-29, FR-36, FR-37 | Om | todo |
 | T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | claude | review |
 | T-036 | Go-live night and week-1 daily review | D-012 | Om | todo |
