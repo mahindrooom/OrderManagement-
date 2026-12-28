@@ -284,9 +284,10 @@ function CatalogModal({ v, onClose, onDone }) {
     <Modal title={`Catalogue · ${v.name}`} onClose={onClose} wide>
       <CatalogueEditor
         selected={v.supplied_skus}
+        mineLabel="In catalogue"
         saving={busy === 'c'}
         onSave={async (list) => {
-          const r = await run('c', () => api(`/staff/vendors/${v.id}/catalog`, { method: 'PUT', body: { supplied_skus: list } }), 'Catalogue saved');
+          const r = await run('c', () => api(`/staff/vendors/${v.id}/catalog`, { method: 'PUT', body: { supplied_skus: list, was: v.supplied_skus } }), 'Catalogue saved');
           if (r) {
             onDone();
             onClose();

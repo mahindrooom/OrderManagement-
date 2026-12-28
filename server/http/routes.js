@@ -106,7 +106,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   // ---------------------------------------------------------------- supplier
   r.get('/vendor/board', vendor, wrap((req) => vendorBoard(engine, req.user, req.query.city)));
   r.get('/vendor/history', vendor, wrap((req) => ({ orders: vendorHistory(engine, req.user.vendor_id) })));
-  r.put('/vendor/catalog', vendor, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.user.vendor_id, req.body?.supplied_skus) })));
+  r.put('/vendor/catalog', vendor, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.user.vendor_id, req.body?.supplied_skus, req.body?.was) })));
   r.post('/vendor/quotes', vendor, wrap((req) => engine.submitQuote(req.user, req.body || {})));
   r.post('/vendor/quotes/withdraw', vendor, wrap((req) => engine.withdrawQuote(req.user, req.body || {})));
   r.post('/vendor/release', vendor, wrap((req) => engine.releaseAward(req.user, req.body || {})));
@@ -186,7 +186,7 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/staff/vendors', staff, wrap((req) => engine.onboardVendor(req.user, req.body || {})));
   r.patch('/staff/vendors/:id', staff, wrap((req) => engine.updateVendor(req.user, req.params.id, req.body || {})));
   r.delete('/staff/vendors/:id', staff, wrap((req) => engine.removeVendor(req.user, req.params.id))); // FR-44
-  r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus) })));
+  r.put('/staff/vendors/:id/catalog', staff, wrap(async (req) => ({ supplied_skus: await engine.setCatalog(req.user, req.params.id, req.body?.supplied_skus, req.body?.was) })));
   r.get('/staff/applications', staff, wrap((req) => ({ applications: store.all('applications').filter((a) => engine.canManageVendorCity(req.user, a.cities)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
   r.post('/staff/applications/:id/review', staff, wrap((req) => engine.reviewApplication(req.user, req.params.id, req.body || {})));
   r.post('/staff/vendors/import', staff, upload.single('file'), wrap((req) => engine.importVendors(req.user, readUpload(req).map((row) => {

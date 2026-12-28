@@ -34,7 +34,7 @@
 | T-029 | Z1: Zoho form webhook creates the pending application (Q-6) | FR-34, D-008 | - | todo |
 | T-030 | B4: bulk SKU master update by CSV | FR-51, FR-04, FR-25 | claude | done |
 | T-031 | Load and timing test (2x suppliers, cut-off on time, restart) | NFR Latency, NFR Time, NFR Persistence | claude | review |
-| T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | claude | review |
+| T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | claude | done |
 | T-033 | Real-phone check: alerts, Back, remembered login (1 Android, 1 iPhone) | FR-35, FR-36, FR-46 | Om | done |
 | T-034 | Every launch supplier signed in once + test alert | FR-29, FR-36, FR-37 | Om | todo |
 | T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | claude | review |
@@ -45,3 +45,4 @@
 | T-040 | Sign out ends the login on that device only (Q-9) | FR-46 | claude | done |
 | T-041 | Only an Admin gives Sourcing access (D-020) | FR-43, FR-01, FR-03 | claude | done |
 | T-042 | No indent for a city whose details are incomplete (D-021) | FR-45, FR-05 | claude | done |
+| T-043 | Supplier catalogue in two sections: My catalogue, Add products | FR-26, FR-07 | claude | done |

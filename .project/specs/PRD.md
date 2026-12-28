@@ -113,7 +113,10 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Two codes "American Sweet Corn" / ea appear as one option; ticking it gives the supplier both codes.
 - AC2: Same name in different units ("Papaya Raw" ea and gm) appear as two separate options.
 - AC3: A code added later with an existing name + unit is visible to suppliers who carry that name + unit.
-- Note: the catalogue screen is search-first: selected products plus 60 others are listed until the supplier searches (plan B3).
+- AC4 (T-043, owner request 2026-12-28): The catalogue screen has two sections: "My catalogue" lists only the saved products (untick to remove), "Add products" lists only the products not in it (tick to add). It opens on "Add products" when the catalogue is empty. Staff see the same two sections under Suppliers > Catalogue (the first is called "In catalogue").
+- AC5 (T-043): Ticks not saved yet stay when switching section and when a live update arrives; the screen says how many products will be added and removed, and one Save applies both. (If the saved catalogue itself changes meanwhile, the screen starts again from the new one.)
+- AC6 (T-043): A save changes only what was ticked or unticked on that screen: products someone else (supplier or staff) added or removed since the screen loaded stay as they are.
+- Note: "Add products" is search-first: 60 products are listed until the supplier searches (plan B3).
 
 ### FR-27 Merged indent lines (Traces: BR-02, FR-08)
 - Indent lines with the same name + unit are shown to suppliers as one line whose quantity is the sum.

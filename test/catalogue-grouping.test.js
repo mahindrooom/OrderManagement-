@@ -52,6 +52,19 @@ test('FR-26 AC1/AC2/AC3: catalogue option = name + unit, covering every code wit
   assert.equal(engine.carries(vendor, { sku_code: 'R-111111103ZZ' }), true, 'AC3: code added later joins the group');
 });
 
+test('FR-26 AC6: a save applies only its own ticks to the catalogue as it is now', async (t) => {
+  const { engine } = await boot(t);
+  const [POT, ONI, TOM, BAN] = engine.store.all('skus').map((s) => s.sku_code);
+  const v = await engine.onboardVendor(ADMIN, { name: 'V', email: 'v@x.test', supplied_skus: [POT, ONI] });
+  const seen = engine.vendor(v.id).supplied_skus; // staff opens the catalogue
+  await engine.setCatalog({ id: 'u', role: 'VENDOR', vendor_id: v.id }, v.id, [ONI, TOM], seen); // meanwhile the supplier swaps one product for another
+  assert.deepEqual((await engine.setCatalog(ADMIN, v.id, [POT, ONI, BAN], seen)).sort(), [ONI, TOM, BAN].sort(), 'staff adds one: the supplier\'s changes stay');
+  assert.deepEqual((await engine.setCatalog(ADMIN, v.id, [POT], seen)).sort(), [TOM, BAN].sort(), 'staff unticks one: only that one goes');
+  const start = performance.now();
+  await engine.setCatalog(ADMIN, v.id, Array(50_000).fill('1'), Array(50_000).fill('2'));
+  assert.ok(performance.now() - start < 1000, 'NFR Latency: a crafted huge save cannot stall the server');
+});
+
 test('FR-27 AC1/AC2: same name + unit lines merge with summed qty; other unit stays separate', () => {
   const { rows } = validateIndentRows(
     [

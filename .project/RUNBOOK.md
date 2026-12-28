@@ -105,7 +105,7 @@ The **Audit log** tab shows who did what and when.
 | "It says this Google account is not a Pluckk supplier yet" | They used another Google account. Compare it with **Suppliers** > their email. Really new: they fill in the application on that screen. |
 | "I applied but cannot get in" | **Suppliers** > Applications waiting for review. Approve only after finance has approved their vendor form. |
 | "This supplier account is inactive" | **Suppliers** > **Edit**, and switch them on, if they should be active. |
-| "I don't see any items" | Their catalogue has none of tonight's items. They fix it in **My catalogue**, or you do under **Suppliers** > **Catalogue**. Check their city too. |
+| "I don't see any items" | Their catalogue has none of tonight's items. They fix it in **My catalogue** > **Add products**, or you do under **Suppliers** > **Catalogue**. Check their city too. |
 | "I don't get alerts" | They tap **Turn on alerts**, then **Send a test alert to this phone**. iPhone: first Share > Add to Home Screen, and open it from there. Android from a WhatsApp link: first open it in Chrome. Alerts only while the app is open (seen on OnePlus / Oppo / Realme): follow the steps under the test alert button, then restart the phone. Still nothing: call or WhatsApp them every night. |
 | "I can't supply what I won" | **My orders** > report the shortfall, with quantity and reason. The gap goes to Round 2. |
 | "My quote was too late" | It cannot be added after the cut-off. If the item is short, they apply in Round 2. |

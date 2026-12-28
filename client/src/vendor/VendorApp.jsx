@@ -541,15 +541,18 @@ function OrderHistory() {
 }
 
 // ---------------------------------------------------------------- Catalogue
-export function CatalogueEditor({ selected, onSave, saving }) {
+/** FR-26 AC4: the saved products (untick to remove) and the ones to add (tick to add) are separate sections. */
+export function CatalogueEditor({ selected, onSave, saving, mineLabel = 'My catalogue' }) {
   const [skus, setSkus] = useState(null);
   const [sel, setSel] = useState(() => new Set(selected));
   const [q, setQ] = useState('');
+  const [section, setSection] = useState(selected.length ? 'mine' : 'add');
   useEffect(() => {
     api('/sku-master').then((r) => setSkus(r.filter((s) => s.active !== false)), () => setSkus([]));
   }, []);
-  useEffect(() => setSel(new Set(selected)), [selected]);
+  useEffect(() => setSel(new Set(selected)), [selected.join()]); // by content: every live update brings a new list, and must not wipe unsaved ticks
   if (!skus) return <div className="py-6 text-center text-sm text-slate-500">Loading products…</div>;
+  if (!skus.length) return <p className="py-6 text-center text-sm text-red-700">The products did not load. Check your connection and open the app again.</p>;
   // FR-26: one option per name + unit (D-001); ticking it selects every SKU code in that group.
   const groups = [...skus.reduce((m, s) => {
     const g = m.get(s.group_key) || { key: s.group_key, item_name: s.item_name, unit: s.unit, codes: [] };
@@ -557,10 +560,15 @@ export function CatalogueEditor({ selected, onSave, saving }) {
     return m.set(s.group_key, g);
   }, new Map()).values()].sort((a, b) => a.item_name.localeCompare(b.item_name));
   const isOn = (g) => g.codes.some((c) => sel.has(c));
+  const saved = new Set(selected);
+  const isMine = (g) => g.codes.some((c) => saved.has(c));
+  const mine = groups.filter(isMine);
+  const rest = groups.filter((g) => !isMine(g));
+  const list = section === 'mine' ? mine : rest;
   const needle = q.trim().toLowerCase();
-  const matches = groups.filter((g) => !needle || `${g.item_name} ${g.unit} ${g.codes.join(' ')}`.toLowerCase().includes(needle));
+  const matches = list.filter((g) => !needle || `${g.item_name} ${g.unit} ${g.codes.join(' ')}`.toLowerCase().includes(needle));
   const LIMIT = 60;
-  const shown = needle ? matches.slice(0, 200) : [...matches.filter(isOn), ...matches.filter((g) => !isOn(g)).slice(0, LIMIT)];
+  const shown = section === 'mine' ? matches : needle ? matches.slice(0, 200) : [...matches.filter(isOn), ...matches.filter((g) => !isOn(g)).slice(0, LIMIT)];
   const toggle = (g) =>
     setSel((x) => {
       const n = new Set(x);
@@ -569,12 +577,29 @@ export function CatalogueEditor({ selected, onSave, saving }) {
       return n;
     });
   const changed = sel.size !== selected.length || selected.some((s) => !sel.has(s));
-  const picked = groups.filter(isOn).length;
+  const adding = rest.filter(isOn).length;
+  const removing = mine.filter((g) => !isOn(g)).length;
+  const pending = [adding && `${adding} to add`, removing && `${removing} to remove`].filter(Boolean).join(', ');
+  const tab = (id, label) => (
+    <button
+      role="tab"
+      aria-selected={section === id}
+      onClick={() => { setSection(id); setQ(''); }}
+      className={cx('flex-1 rounded-md px-3 py-2 text-sm font-semibold', section === id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600')}
+    >
+      {label}
+    </button>
+  );
   return (
     <div className="space-y-3">
+      <div role="tablist" className="flex gap-1 rounded-lg bg-slate-100 p-1">
+        {tab('mine', `${mineLabel} (${mine.length})`)}
+        {tab('add', 'Add products')}
+      </div>
+      <p className="text-sm text-slate-600">{section === 'mine' ? 'Untick a product to remove it, then save.' : 'Tick the products you want to add, then save.'}</p>
       <div className="relative">
         <Search className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
-        <input className={inputCls + ' pl-10'} placeholder={`Search ${groups.length} products`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={inputCls + ' pl-10'} placeholder={`Search ${list.length} products`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="grid gap-1 sm:grid-cols-2">
         {shown.map((g) => (
@@ -586,9 +611,10 @@ export function CatalogueEditor({ selected, onSave, saving }) {
         ))}
       </div>
       {!needle && matches.length - shown.length > 0 && <p className="text-center text-xs text-slate-500">Showing {shown.length} of {matches.length} products — search to find the rest.</p>}
-      {needle && matches.length === 0 && <p className="text-center text-sm text-slate-500">No product matches “{q}”.</p>}
+      {needle && matches.length === 0 && <p className="text-center text-sm text-slate-500">No product matches “{q}” here.</p>}
+      {section === 'mine' && mine.length === 0 && <p className="py-4 text-center text-sm text-slate-500">No products yet. Open “Add products” to choose them.</p>}
       <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-slate-200 bg-white py-3">
-        <span className="text-sm text-slate-600">{picked} products selected</span>
+        <span className="text-sm text-slate-600">{pending || 'No changes to save'}</span>
         <Button busy={saving} disabled={!changed} onClick={() => onSave([...sel])}>
           Save catalogue
         </Button>
@@ -599,11 +625,18 @@ export function CatalogueEditor({ selected, onSave, saving }) {
 
 function Catalogue({ board }) {
   const [busy, run] = useAction();
+  const live = board.vendor.supplied_skus;
+  const [selected, setSelected] = useState(live); // what a save returned counts at once, even when live updates are down
+  useEffect(() => setSelected(live), [live.join()]);
+  const save = async (list) => {
+    const r = await run('cat', () => api('/vendor/catalog', { method: 'PUT', body: { supplied_skus: list, was: selected } }), 'Catalogue saved');
+    if (r) setSelected(r.supplied_skus);
+  };
   return (
     <Card className="p-4">
       <h2 className="font-bold">What do you supply?</h2>
       <p className="mb-4 text-sm text-slate-600">You only see indent items that are in your catalogue.</p>
-      <CatalogueEditor selected={board.vendor.supplied_skus} saving={busy === 'cat'} onSave={(list) => run('cat', () => api('/vendor/catalog', { method: 'PUT', body: { supplied_skus: list } }), 'Catalogue saved')} />
+      <CatalogueEditor selected={selected} saving={busy === 'cat'} onSave={save} />
     </Card>
   );
 }

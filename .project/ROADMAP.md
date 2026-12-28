@@ -13,7 +13,7 @@
 ## Status
 - Last test run: 2026-12-23, T-041 (e2030fe, GitHub Actions green and live): npm test 97/97 incl. MongoDB and trace gate; browser tests 8/8. Every push runs the same tests on GitHub Actions.
 - Trace gaps: none. `npm test` fails when a PRD requirement or AC has no test naming it (T-023, 2026-12-21).
-- Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas). Google sign-in works for staff and suppliers (owner checked 2026-12-23); only an Admin gives Sourcing access (D-020). Demo logins are still on: anyone with the link can enter as Admin until T-026.
+- Live: https://pluckk-procurement.onrender.com (Render free plan, MongoDB Atlas). Google sign-in works for staff and suppliers (owner checked 2026-12-23); only an Admin gives Sourcing access (D-020). Demo logins are off since 2026-12-28 (T-026).
 - Tracker page: https://claude.ai/artifact/NCVLk1RD1XWU1iVqA5ku7r (artifact slug abaa8f07-365a-499d-a1d4-453f4aba9775; after `roadmap.py`, republish `.project/roadmap/index.html` to it)
 
 ## Milestones
@@ -33,8 +33,8 @@
 | T-023 | M0 | Trace gate: CI fails if a Built FR has no test named after it; add tests for FR-35 and FR-39 | Trace report shows zero gaps | T-021 |
 | T-024 | M0 | QA sign-off of T-004, T-013, T-019, T-020 (spec-qa-auditor) | Auditor report: no FAIL, no blocking drift | - |
 | T-025 | M1 | Google sign-in on: OAuth client in Google Cloud, GOOGLE_CLIENT_ID typed in the Render dashboard (keys added to render.yaml after the Blueprint was created are not synced) | Staff and a test supplier sign in on the live URL | - |
-| T-026 | M1 | Change the exposed Atlas password and JWT_SECRET; empty DEMO_LOGINS | Live login page shows no demo buttons; an old token is refused | Om |
-| T-027 | M3 | Move to EC2 (D-016): HTTPS on a Pluckk domain, one process restarted on reboot, TRUST_PROXY measured, repeatable deploy of a CI-green commit, uptime alert on /api/health, backup restorable | Live URL on EC2 passes the night test; one backup restored into a scratch database; locked-phone alert repeated on the new address, also on a phone that signed out (no alert) and in again (alert) | EC2 access, domain |
+| T-026 | M1 | Demo logins off and new JWT_SECRET (both done 2026-12-28); new Atlas password, done with the EC2 move (owner 2026-12-28) | Live login page shows no demo buttons; the old database login is refused | T-027 |
+| T-027 | M3 | Move to EC2 (D-016): HTTPS on a Pluckk domain, one process restarted on reboot, TRUST_PROXY measured, repeatable deploy of a CI-green commit, a new Atlas database user for the app and the old one deleted (T-026), uptime alert on /api/health, backup restorable | Live URL on EC2 passes the night test; one backup restored into a scratch database; locked-phone alert repeated on the new address, also on a phone that signed out (no alert) and in again (alert) | EC2 access, domain |
 | T-028 | M1 | City settings: each city's Sourcing personnel set their own delivery hub, cut-off, arrival time and product rules (built and tested, FR-45; city names stay with Admin) | FR-45 tests green, audited in QA-T-018; live site shows Mumbai, Pune, Bangalore. Closed by owner 2026-12-26; filling in the live values moved to T-036 | - |
 | T-029 | M2 | Z1: Zoho onboarding form webhook creates the pending application (no bank/KYC fields) | FR-34 tests with a recorded Zoho payload; wrong secret refused | Q-6 |
 | T-015 | M2 | W1: new suppliers from the WMS vendor-creation emails via vendorportal@ + Apps Script | Tests replay the sample emails; unreadable email lands in "needs a look" | Q-5 |
@@ -44,8 +44,9 @@
 | T-040 | M2 | Sign out ends the login on that device only | FR-46 tests: the other device stays signed in and keeps its alerts | - |
 | T-041 | M2 | Only people an Admin added can sign in as Sourcing | FR-43 AC4 test: a Pluckk account that was not added is refused; today's Sourcing people keep access | - |
 | T-042 | M2 | An indent is refused until its city's name, times and delivery hub are filled in | FR-45 AC3 test: no hub, no indent; the active indent stays; other cities go ahead | - |
+| T-043 | M2 | Supplier catalogue in two sections: My catalogue and Add products | FR-26 AC4/AC5 browser test on a phone | - |
 | T-031 | M3 | Load and timing test: 2x the expected suppliers quoting at once; cut-off on time; restart mid-night | Script in repo; quote reaches screens under 2 s; award within 2 min; nothing lost | T-027 |
-| T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | T-026 (demo Admin login is the one remaining high; owner 2026-12-21: keep for team testing until T-026) |
+| T-032 | M3 | Security pass: npm audit, supplier isolation over REST and socket, rate limits, headers | No high findings; isolation tests green | - (demo Admin login, the one remaining high, is off since 2026-12-28) |
 | T-033 | M3 | Real-phone check: one Android, one iPhone, installed app: locked-phone test alert; Back between screens and on the first screen; still signed in after closing the app (FR-46) | Both phones pass (15 min, staff only) | Om (Google sign-in is ready) |
 | T-034 | M3 | Onboard every launch supplier with the Google email they will use; each signs in once and gets the test alert | Supplier list shows a last sign-in for every one; each got the test alert with the app closed | T-027 (a new web address needs a new install and alert registration); Om: the launch suppliers and their Google emails |
 | T-035 | M3 | Runbook: nightly routine, owners and backups, server-down-at-cut-off steps, rollback, supplier support | Runbook in repo, walked through with each city's Sourcing personnel | T-027 (EC2 steps) |

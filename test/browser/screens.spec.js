@@ -1,6 +1,6 @@
 // T-023: requirements that only the screens can prove: login choices, install banner, back button, remembered login.
 import { test, expect, devices } from '@playwright/test';
-import { ADMIN, SOURCING, openPage } from './server.js';
+import { ADMIN, SOURCING, SUPPLIERS, openPage } from './server.js';
 
 test('FR-39 AC1/AC2: login offers "Already a supplier" (sign-in methods) and "New vendor" (steps + onboarding form)', async ({ browser }) => {
   const page = await openPage(browser);
@@ -148,4 +148,82 @@ test('FR-36 AC4/AC5/AC6: an alert registration with an old server key is replace
   await page.getByRole('button', { name: 'Turn on alerts' }).click(); // FR-36 AC1: offered again when the server has no registration
   await expect(page.getByRole('button', { name: 'Send a test alert' }), 'FR-36 AC1 on again').toBeVisible();
   expect(new Set(registered), 'AC5 the old registration is never used').toEqual(new Set(['new-key']));
+});
+
+test('FR-26 AC4/AC5: the catalogue has "My catalogue" and "Add products"; unsaved ticks survive a switch and a live update; one Save applies both', async ({ browser }) => {
+  const page = await openPage(browser, devices['Pixel 7']);
+  await page.goto('/');
+  const socket = page.waitForEvent('websocket', (w) => w.url().includes('socket.io'));
+  await page.getByTitle(SUPPLIERS[2]).click();
+  const ws = await socket;
+  await page.getByRole('button', { name: 'My catalogue' }).click();
+  const product = (name) => page.getByRole('checkbox', { name });
+  const section = (name) => page.getByRole('tab', { name });
+
+  await expect(product('Potato Agra Fresh'), 'AC4 opens on the saved products').toBeChecked();
+  await expect(page.getByRole('checkbox'), 'AC4 and nothing else').toHaveCount(2);
+  await product('Onion Nashik Red').uncheck();
+  await section('Add products').click();
+  await expect(product('Potato Agra Fresh'), 'AC4 saved products are not offered again').toHaveCount(0);
+  await product('Tomato Hybrid Grade-A').check();
+  await expect(page.getByText('1 to add, 1 to remove'), 'AC5 says what Save will do').toBeVisible();
+
+  const update = ws.waitForEvent('framereceived', (f) => String(f.payload).includes('["board"'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // as when the phone is unlocked: the server sends the board again
+  await update;
+  await page.waitForTimeout(200); // let the screen redraw with it
+  await expect(product('Tomato Hybrid Grade-A'), 'AC5 tick kept after a live update').toBeChecked();
+  await section('My catalogue').click();
+  await expect(product('Onion Nashik Red'), 'AC5 kept after switching section').not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Save catalogue' }).click();
+  await expect(product('Tomato Hybrid Grade-A'), 'AC5 one Save added it').toBeChecked();
+  await expect(product('Onion Nashik Red'), 'AC5 and removed this one').toHaveCount(0);
+
+  for (const name of ['Potato Agra Fresh', 'Tomato Hybrid Grade-A']) await product(name).uncheck();
+  await page.getByRole('button', { name: 'Save catalogue' }).click();
+  await expect(page.getByText('No products yet')).toBeVisible();
+  await page.reload();
+  await expect(section('Add products'), 'AC4 an empty catalogue opens on Add products').toHaveAttribute('aria-selected', 'true');
+});
+
+test('FR-26 AC4/AC6: staff see the same two sections; a staff save keeps what the supplier added meanwhile; a product list that fails to load says so', async ({ browser }) => {
+  const [staff, supplier] = [await openPage(browser), await openPage(browser, devices['Pixel 7'])];
+  await staff.goto('/');
+  await staff.getByTitle(ADMIN).click();
+  await staff.getByRole('button', { name: /^Suppliers/ }).click();
+  const row = staff.locator('div').filter({ hasText: SUPPLIERS[0] }).filter({ has: staff.getByRole('button', { name: 'Catalogue', exact: true }) }).last();
+  await expect(row).toBeVisible(); // staff's supplier list is loaded before the supplier's change
+
+  await supplier.routeWebSocket(/socket\.io/, (ws) => ws.close()); // the supplier's live connection is down throughout
+  await supplier.route('**/socket.io/**', (r) => r.abort());
+  await supplier.goto('/');
+  await supplier.getByTitle(SUPPLIERS[0]).click();
+  await supplier.getByRole('button', { name: 'My catalogue' }).click();
+  await supplier.getByRole('tab', { name: 'Add products' }).click();
+  await supplier.getByRole('checkbox', { name: 'Tomato Hybrid Grade-A' }).check();
+  await supplier.getByRole('button', { name: 'Save catalogue' }).click();
+  await expect(supplier.getByRole('tab', { name: 'My catalogue (3)' })).toBeVisible();
+
+  await row.getByRole('button', { name: 'Catalogue', exact: true }).click();
+  await expect(staff.getByRole('tab', { name: /In catalogue/ }), 'AC4 staff').toHaveAttribute('aria-selected', 'true');
+  await expect(staff.getByRole('checkbox', { name: 'Potato Agra Fresh' }), 'AC4 saved products are ticked').toBeChecked();
+  await staff.getByRole('tab', { name: 'Add products' }).click();
+  await staff.getByRole('checkbox', { name: 'Garlic Desi Regular' }).check();
+  await staff.getByRole('button', { name: 'Save catalogue' }).click();
+  await expect(staff.getByRole('tab', { name: /In catalogue/ })).toHaveCount(0); // saved: the window closes
+
+  await supplier.getByRole('checkbox', { name: 'Capsicum Green Shimla' }).check(); // this screen does not know about the garlic
+  await supplier.getByRole('tab', { name: /My catalogue/ }).click();
+  await supplier.getByRole('checkbox', { name: 'Tomato Hybrid Grade-A' }).uncheck();
+  await supplier.getByRole('button', { name: 'Save catalogue' }).click();
+  await expect(supplier.getByText('No changes to save'), 'AC5 a saved change is not offered again').toBeVisible();
+  await supplier.reload();
+  await expect(supplier.getByRole('checkbox', { name: 'Potato Agra Fresh' })).toBeChecked();
+  await expect(supplier.getByRole('checkbox', { name: 'Tomato Hybrid Grade-A' }), 'AC6 removed by its own second save').toHaveCount(0);
+  for (const name of ['Onion Nashik Red', 'Garlic Desi Regular', 'Capsicum Green Shimla']) await expect(supplier.getByRole('checkbox', { name }), `AC6 ${name}`).toBeChecked();
+
+  await supplier.route('**/api/sku-master', (r) => r.abort());
+  await supplier.reload();
+  await expect(supplier.getByText(/products did not load/), 'AC4 never shown as an empty catalogue').toBeVisible();
 });

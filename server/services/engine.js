@@ -688,7 +688,8 @@ export class Engine {
     });
   }
 
-  setCatalog(actor, vendorId, skuCodes) {
+  /** FR-26 AC6: with `was` (the list the screen loaded), only the differences are applied to the catalogue as it is now. */
+  setCatalog(actor, vendorId, skuCodes, was) {
     return this.mutate(async () => {
       if (actor.role === 'VENDOR' && actor.vendor_id !== vendorId) throw forbidden('You can only edit your own catalogue');
       const v = this.vendor(vendorId);
@@ -696,6 +697,10 @@ export class Engine {
       this._checkVendorCity(actor, v.cities);
       if (!Array.isArray(skuCodes)) throw bad('supplied_skus must be a list of SKU codes');
       const skus = this.skuMap();
+      if (Array.isArray(was)) {
+        const [seen, want] = [new Set(was), new Set(skuCodes)]; // Sets: a crafted huge list must not stall the server
+        skuCodes = [...v.supplied_skus.filter((s) => want.has(s) || !seen.has(s)), ...skuCodes.filter((s) => !seen.has(s))];
+      }
       const clean = [...new Set(skuCodes.map((s) => String(s).toUpperCase()))].filter((s) => skus.has(s) && skus.get(s).active !== false);
       await this.store.put('vendors', { ...v, supplied_skus: clean });
       await this.audit(actor, 'CATALOG_UPDATED', {
