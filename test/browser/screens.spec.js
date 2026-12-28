@@ -136,10 +136,16 @@ test('FR-36 AC4/AC5/AC6: an alert registration with an old server key is replace
   await expect.poll(() => registered.at(-1), 'AC5 replaced on app load').toBe('new-key');
   await page.getByRole('button', { name: 'Send a test alert' }).click();
   await expect(page.getByText('Test alert sent to 1 device')).toBeVisible();
+  await expect(page.getByText(/This message is not the alert/), 'FR-36 AC4').toBeVisible();
   await page.getByText('Alerts only come when the app is open?').click();
   await expect(page.getByText(/Allow background activity/), 'FR-36 AC6 steps for a phone that pauses the app').toBeVisible();
   await page.route('**/api/push/test', (r) => r.fulfill({ json: { sent: 0, failed: 1 } }));
   await page.getByRole('button', { name: 'Send a test alert' }).click();
   await expect(page.getByText('The alert was refused for 1 device')).toBeVisible();
+  await page.route('**/api/push/test', (r) => r.fulfill({ status: 409, json: { error: 'No phone registered' } }));
+  await page.getByRole('button', { name: 'Send a test alert' }).click();
+  await page.unroute('**/api/push/test');
+  await page.getByRole('button', { name: 'Turn on alerts' }).click(); // FR-36 AC1: offered again when the server has no registration
+  await expect(page.getByRole('button', { name: 'Send a test alert' }), 'FR-36 AC1 on again').toBeVisible();
   expect(new Set(registered), 'AC5 the old registration is never used').toEqual(new Set(['new-key']));
 });

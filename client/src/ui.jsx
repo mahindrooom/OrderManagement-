@@ -276,6 +276,7 @@ export function PushPrompt({ compact }) {
       if (sent) toast({ title: `Test alert sent to ${devices(sent)}`, body: 'Look for "Pluckk alerts are working" in the phone\'s notifications. This message is not the alert.' });
       if (failed) toast({ severity: 'error', title: `The alert was refused for ${devices(failed)}`, body: 'Open the app on each of your devices, then send the test again.' });
     } catch (e) {
+      if (e.status === 409) setState('off'); // the server has no registration for this phone: offer "Turn on alerts" again
       toast({ severity: 'error', title: e.message });
     }
   };

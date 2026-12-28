@@ -46,7 +46,7 @@ IDs are for traceability to the BRD. Status reflects the current build in the re
 | FR-18 | Vendor portal | Left menu: Live Bidding, My Orders (allocated), Order History, My Catalogue, Sign out; row-wise menu on mobile | Built |
 | FR-19 | Vendor portal | Order History shows real past indents, delivered qty and payment status | Gap (sample data) |
 | FR-20 | Notifications | Live in-app updates via WebSockets; top banner, chime and vibration on requirement change | Built |
-| FR-21 | Notifications | Web Push (VAPID) to the lock screen when the app is closed; WhatsApp broadcast link from console | Built, needs field validation |
+| FR-21 | Notifications | Web Push (VAPID) to the lock screen when the app is closed; WhatsApp broadcast link from console | Built; owner-tested on one Android and one iPhone 2026-12-28 (T-033) |
 | FR-22 | Vendor directory | Admin/Sourcing list of all vendors with contact, catalogue, ratings; search; onboard new vendor | Built |
 | FR-23 | PO export | Download CSV per SKU: target rate, avg procured rate, required, fulfilled, awarded suppliers, status | Built |
 | FR-24 | Delivery details | Delivery hub and arrival cut-off per vendor/order (today hard-coded to Turbhe APMC Gate 2, 08:30 AM) | Gap |
