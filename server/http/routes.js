@@ -4,7 +4,8 @@
 import express from 'express';
 import multer from 'multer';
 import { AppError } from '../services/engine.js';
-import { readIndentFile, validateIndentRows, normaliseKeys, groupKey } from '../domain/indentParse.js';
+import { readIndentFile, validateIndentRows, validatePriceRows, priceLookup, priceWarnings, normaliseKeys, groupKey } from '../domain/indentParse.js';
+import { fmtIst } from '../domain/time.js';
 import { cityGap, findCity } from '../domain/timing.js';
 import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
 import { publicUser, resolveRole } from '../services/auth.js';
@@ -124,11 +125,13 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
       throw new AppError(400, `Could not read the file: ${e.message}`);
     }
     if (!Array.isArray(raw) || !raw.length) throw new AppError(400, 'The file has no rows');
-    const out = validateIndentRows(raw, engine.skuMap());
     const cities = engine.userCities(req.user); // FR-37: only cities this user works in
     // Default the city from the file name, e.g. indent_inventory_import_2026-12-01_mumbai.csv
     const guess = cities.find((c) => (req.file?.originalname || '').toLowerCase().includes(c.toLowerCase()));
     const city = cities.find((c) => c.toLowerCase() === String(req.body?.city || '').toLowerCase()) || guess || cities[0];
+    const prices = engine.cityPrices(city); // FR-52
+    const out = validateIndentRows(raw, engine.skuMap(), prices ? priceLookup(prices.rows) : undefined);
+    out.warnings.push(...priceWarnings(out, city, prices, engine.now(), fmtIst));
     const timing = engine.planTiming(out.rows, city);
     const cfgCity = findCity(engine.settings(), city);
     const rows = out.rows.map((r, i) => ({ ...r, close_time_ist: timing[i].close_time_ist, closes_at: timing[i].closes_at, arrival_cutoff_ist: timing[i].arrival_cutoff_ist, timing_source: timing[i].source, catalogue_vendors: engine.catalogVendorsFor(r, { city }).length }));
@@ -140,11 +143,29 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.post('/staff/indents', staff, wrap(async (req) => {
     const { rows, title, city, delivery_hub, replace } = req.body || {};
     // Re-validate on commit; never trust rows edited on the client.
-    const v = validateIndentRows(Array.isArray(rows) ? rows : [], engine.skuMap());
+    const prices = engine.cityPrices(city); // FR-52: rows sent without a preview get the same targets
+    const v = validateIndentRows(Array.isArray(rows) ? rows : [], engine.skuMap(), prices ? priceLookup(prices.rows) : undefined);
     if (v.errors.length) throw new AppError(400, `Fix these rows first: ${v.errors.slice(0, 5).join('; ')}`);
     const indent = await engine.createIndent(req.user, { rows: v.rows, title, city, delivery_hub, replace: Boolean(replace) });
     return { id: indent.id, number: indent.number, new_skus: indent.new_skus.length, warnings: v.warnings };
   }));
+
+  // ---------------------------------------------------------------- staff: daily prices (FR-52)
+  r.get('/staff/prices', staff, wrap((req) => {
+    const city = engine.priceCity(req.user, req.query.city);
+    return engine.cityPrices(city) || { city, uploaded_at: null, rows: [] };
+  }));
+  r.post('/staff/prices/preview', staff, upload.single('file'), wrap((req) => {
+    const city = engine.priceCity(req.user, req.body?.city);
+    const raw = readUpload(req);
+    if (!raw.some((row) => normaliseKeys(row || {}).target_rate !== undefined)) throw new AppError(400, 'The file needs a sku_code and a price column');
+    const out = validatePriceRows(raw, engine.skuMap());
+    const file = req.file.originalname.toLowerCase();
+    const named = engine.settings().cities.map((c) => c.name).find((c) => file.includes(c.toLowerCase()));
+    if (named && named !== city) out.warnings.unshift(`The file name says ${named}, but these prices will be saved for ${city}.`);
+    return { ...out, city };
+  }));
+  r.post('/staff/prices', staff, wrap((req) => engine.setPrices(req.user, req.body || {})));
 
   r.post('/staff/window/lock', staff, wrap(async (req) => {
     await engine.lockWindow(req.user, 'MANUAL', req.body?.indent_id);

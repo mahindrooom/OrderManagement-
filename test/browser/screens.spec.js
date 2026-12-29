@@ -227,3 +227,27 @@ test('FR-26 AC4/AC6: staff see the same two sections; a staff save keeps what th
   await supplier.reload();
   await expect(supplier.getByText(/products did not load/), 'AC4 never shown as an empty catalogue').toBeVisible();
 });
+
+test('FR-52 AC1/AC3/AC4: Daily prices page: upload, preview, save; the indent upload then shows those targets', async ({ browser }) => {
+  const page = await openPage(browser);
+  const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await page.goto('/');
+  await page.getByTitle(ADMIN).click();
+  await page.getByRole('button', { name: 'Mumbai' }).click();
+  await page.getByRole('button', { name: 'Daily prices' }).click();
+  await expect(page.getByText('No price list for Mumbai yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Upload price list' }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('bad.csv', 'sku_code,price\nPLK-VEG-POT-01,abc\nPLK-VEG-ONI-02,30\n'));
+  await expect(page.getByText(/price "abc" is not a valid number/), 'AC4 the bad row is named').toBeVisible();
+  await expect(page.getByRole('button', { name: /Save 1 prices/ }), 'AC4 and nothing can be saved').toBeDisabled();
+  await page.locator('input[type=file]').setInputFiles(csv('prices.csv', 'sku_code,price\nPLK-VEG-POT-01,23.5\n'));
+  await page.getByRole('button', { name: 'Save 1 prices for Mumbai' }).click();
+  await expect(page.getByRole('row', { name: /Potato Agra Fresh.*₹23.5\/kg/ }), 'AC1 the saved list is shown').toBeVisible();
+
+  await page.getByRole('button', { name: 'Live indent' }).click();
+  await page.getByRole('button', { name: /Upload indent|Replace with new indent/ }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('indent_mumbai.csv', 'sku_code,required_qty\nPLK-VEG-POT-01,10\nPLK-VEG-TOM-03,5\n'));
+  await expect(page.getByText('1 target from Daily prices')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Potato Agra Fresh/ }).last(), 'AC1 target from the list').toContainText('₹23.5');
+  await expect(page.getByText(/1 product\(s\) are not in the Mumbai price list: Tomato/), 'AC3').toBeVisible();
+});

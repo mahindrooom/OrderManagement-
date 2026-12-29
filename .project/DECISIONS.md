@@ -140,3 +140,19 @@
 - Context: a city without a delivery hub silently used the Navi Mumbai address. Owner: every detail of every city must be filled in before indents go live, nothing can be empty.
 - Decision: city details cannot be emptied, and an indent for a city without a hub is refused. Checked per city, so an unfinished city stops neither the others nor the Admin's other settings (our reading; the owner was told 2026-12-26 and can ask for all cities at once). The all-cities default hub is removed.
 - Affects: FR-45 AC3, FR-05, FR-24, T-036
+
+## D-022 No WhatsApp baseline - 2026-12-28 - Accepted
+- Context: T-037 would have measured fill rate and late drop-outs over the last 2 weeks of WhatsApp ordering, to compare with the app after launch.
+- Decision: owner dropped it (2026-12-28). The app's own daily KPIs stay; before and after cannot be compared, and no fill-rate target is set.
+- Affects: T-037 (removed), ROADMAP goal, BRD and PRD success metrics
+
+## D-023 Receiving stays in the WMS - 2026-12-28 - Accepted
+- Context: owner asked for a tab where Sourcing records what each supplier brought against what they promised, on time or not, and quality. Then learned the WMS already records it.
+- Decision: no data entry in the app; it takes these results from the WMS and shows them (T-017). Route: the GRN emails already planned (D-008), as WMS database access is ruled out. If the emails lack arrival time or quality, ask the owner before building an entry screen.
+- Affects: T-017, Q-5, FR-19 (delivered qty in Order history)
+
+## D-024 Daily prices per city set the target rate - 2026-12-28 - Accepted
+- Context: Q-8. A price list is made every day for each city; owner wants a place to upload it, like the indent.
+- Decision: one current list per city (`meta/prices:<city>`), replaced whole by each upload; that city's Sourcing person or an Admin uploads it. Target rate of an indent line, first that exists: the indent file, the city's list, the SKU master's benchmark rate. A price is used only for a line with the same unit.
+- A list uploaded more than 24 hours ago is still used, with a warning in the indent preview (our reading; the owner can ask to ignore old lists). A live indent keeps the targets it was published with.
+- Affects: FR-52, FR-51 AC3, T-039, DS-003

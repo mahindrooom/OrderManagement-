@@ -1,9 +1,10 @@
 import { useState, useRef } from 'react';
-import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell, UserCog } from 'lucide-react';
+import { LayoutDashboard, Zap, Users, Boxes, History, ScrollText, Settings, LogOut, Bell, UserCog, IndianRupee } from 'lucide-react';
 import { useLiveBoard } from '../api.js';
 import { Badge, CityBar, ConnectionDot, InstallApp, PushPrompt, chime, cx, useHistoryTab, useToast, istTime } from '../ui.jsx';
 import LiveIndent from './LiveIndent.jsx';
 import Round2 from './Round2.jsx';
+import Prices from './Prices.jsx';
 import { Vendors, SkuMaster } from './Directory.jsx';
 import { IndentHistory, AuditLog, SettingsPanel, Team } from './Records.jsx';
 
@@ -29,6 +30,7 @@ export default function StaffApp({ user, onLogout }) {
   const tabs = [
     { id: 'live', label: 'Live indent', icon: LayoutDashboard },
     { id: 'r2', label: 'Gaps & Round 2', icon: Zap, badge: r2Pending || gaps || null, tone: r2Pending ? 'amber' : 'red' },
+    { id: 'prices', label: 'Daily prices', icon: IndianRupee }, // FR-52
     { id: 'vendors', label: 'Suppliers', icon: Users },
     { id: 'skus', label: 'SKU master', icon: Boxes },
     { id: 'history', label: 'Indent history', icon: History },
@@ -99,6 +101,7 @@ export default function StaffApp({ user, onLogout }) {
         <InstallApp />
         {tab === 'live' && <LiveIndent board={board} alerts={alerts} goR2={() => setTab('r2')} />}
         {tab === 'r2' && <Round2 board={board} />}
+        {tab === 'prices' && board?.city && <Prices key={board.city} city={board.city} />}
         {tab === 'vendors' && <Vendors isAdmin={isAdmin} />}
         {tab === 'skus' && <SkuMaster isAdmin={isAdmin} />}
         {tab === 'history' && <IndentHistory />}

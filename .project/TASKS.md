@@ -17,7 +17,7 @@
 | T-013 | City-based access: users pick cities; one active indent per city | FR-37, D-009 | claude | done |
 | T-014 | One city per supplier; case-safe city rename | FR-38 | claude | done |
 | T-015 | New suppliers from the vendor-creation emails: vendorportal@ in CC, Apps Script posts parsed vendor details to the app (blocked: 2-3 sample emails, sender address, mailbox). No MySQL access (D-008 2026-12-15) | FR-34, D-008 | - | todo |
-| T-017 | GRNs from WMS emails: vendorportal@ mailbox CC'd, Apps Script posts parsed GRN to the app (blocked: sample GRN emails, sender address, mailbox) | D-008 | - | todo |
+| T-017 | Receiving results from the WMS: received vs promised, on time, quality per supplier order (D-023); via GRN emails (blocked: sample GRN emails, sender address, vendorportal@ mailbox) | D-008 | - | todo |
 | T-018 | Sourcing one city (Admin changes), city-scoped supplier admin; hide supplier standing before cut-off | FR-40..FR-45, FR-47..FR-49, D-010 | claude | done |
 | T-016 | Login: Already a supplier / New vendor | FR-39 | claude | done |
 | T-019 | Installed app: Back moves between screens; login remembered 30 days | FR-46, D-011 | claude | done |
@@ -36,12 +36,11 @@
 | T-031 | Load and timing test (2x suppliers, cut-off on time, restart) | NFR Latency, NFR Time, NFR Persistence | claude | review |
 | T-032 | Security pass: npm audit, isolation, rate limits, headers | NFR Security, FR-30, FR-41 | claude | done |
 | T-033 | Real-phone check: alerts, Back, remembered login (1 Android, 1 iPhone) | FR-35, FR-36, FR-46 | Om | done |
-| T-034 | Every launch supplier signed in once + test alert | FR-29, FR-36, FR-37 | Om | todo |
+| T-034 | Practice night with Om Test Supplier only; real suppliers sign in + test alert as they join | FR-29, FR-36, FR-37 | Om | todo |
 | T-035 | Runbook: nightly routine, owners, incidents, rollback (Q-4) | D-012 | claude | review |
 | T-036 | Go-live night and week-1 daily review | D-012 | Om | todo |
-| T-037 | Baseline fill rate + late drop-outs from WhatsApp ordering | D-012, BRD metrics | Om | todo |
 | T-038 | Close QA test gaps: city refusals + alert routing (T-013), Round 2 close/review, FR-46 sign-in as someone else; fix: Sourcing whose city was removed is asked to pick again | FR-37, FR-38, FR-46, FR-50, D-012 | claude | done |
-| T-039 | Daily prices set the target price for that night's indent (Q-8) | FR-51, FR-04 | - | todo |
+| T-039 | Daily prices set the target price for that night's indent (Q-8) | FR-52, FR-51 | claude | review |
 | T-040 | Sign out ends the login on that device only (Q-9) | FR-46 | claude | done |
 | T-041 | Only an Admin gives Sourcing access (D-020) | FR-43, FR-01, FR-03 | claude | done |
 | T-042 | No indent for a city whose details are incomplete (D-021) | FR-45, FR-05 | claude | done |

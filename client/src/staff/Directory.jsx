@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { Badge, Button, Card, Field, Modal, cx, inputCls, inr, pct, qty, useAction } from '../ui.jsx';
 import { CatalogueEditor } from '../vendor/VendorApp.jsx';
 
-function useLoad(path, key) {
+export function useLoad(path, key) {
   const [data, setData] = useState(null);
   const reload = useCallback(() => api(path).then((r) => setData(key ? r[key] : r), () => setData([])), [path, key]);
   useEffect(() => {

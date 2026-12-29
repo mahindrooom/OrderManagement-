@@ -65,7 +65,7 @@ Business rules
 - A supplier may release all or part of an award at any time, with a reason. Released quantity returns to the pool and triggers an alert.
 - Round 2 applications are ranked strictly by arrival time; Sourcing must accept or reject each. Rejection passes the slot to the next applicant.
 - Suppliers see Pluckk's target rate but never competitors' quotes.
-KPIs (baselines to be measured from the current WhatsApp process before pilot)
+KPIs (no baseline from the WhatsApp process: D-022)
 | KPI | Measure |
 | Indent fill rate | Fulfilled qty ÷ indent qty, daily, by SKU and DC |
 | Late drop-out recovery | Share of released qty re-awarded before PO cut-off |

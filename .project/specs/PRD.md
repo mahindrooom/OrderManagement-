@@ -75,10 +75,10 @@ Non-functional requirements
 | Mobile | Inputs readable in OS dark mode; works in WhatsApp in-app browser and as an installed PWA on Android and iOS |
 | Audit | Every quote, edit, award, release and FFF decision is logged with user and timestamp |
 ## Success metrics, rollout and open questions
-Success metrics (baselines to be pulled from current procurement data before pilot)
+Success metrics (no WhatsApp baseline: D-022)
 | Metric | Definition | Target |
-| Indent fill rate at 5:00 AM | Allocated qty ÷ required qty, all SKUs | Open question: set after baseline |
-| Final fill rate | Fulfilled qty after Round 2 ÷ required qty | Open question: set after baseline |
+| Indent fill rate at 5:00 AM | Allocated qty ÷ required qty, all SKUs | Open question: no target set (D-022) |
+| Final fill rate | Fulfilled qty after Round 2 ÷ required qty | Open question: no target set (D-022) |
 | Shortfall recovery rate | Released qty re-awarded ÷ released qty | Open question |
 | Time to re-source | Release timestamp → replacement accepted | Open question |
 | Procured rate vs target | Avg procured rate ÷ target rate, weighted by qty | Open question |
@@ -269,3 +269,10 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC1: Given SKUs A and B, a file "A, Leafy, 40" and "B, (blank), 25" sets A's category to Leafy and rate to 40, and B's rate to 25 with its category unchanged. The result says how many were updated and unchanged; one audit entry records it.
 - AC2: If any row is bad (unknown code, a code twice, rate not a number of 0 or more, category over 60 characters) or the file has neither column, nothing changes and the message names each bad line.
 - AC3: A line of tonight's indent whose SKU changes category shows the new category; its cut-off does not move (set at upload, FR-24). The next upload uses the new category for category cut-off rules and the new benchmark rate as the default target rate.
+
+### FR-52 Daily prices per city (Traces: FR-05, FR-51; owner requests 2026-12-23 and 2026-12-28; D-024)
+- Daily prices page: choose the day's price list (CSV with `sku_code` and `price`; name and unit optional), check the preview, save. The page shows the city's current list, when it was uploaded and by whom.
+- AC1: A saved list sets the target rate of that city's next indent for lines with no target in the file, by SKU code, else by the same name + unit. Order: indent file, city list, benchmark rate. Publishing sends exactly the targets the preview showed. A live indent does not change.
+- AC2: Sourcing uploads and sees only their own city's list (403 for another city); Admin any city. One city's prices are never used in another.
+- AC3: The indent preview warns when the city has no list, when the list was uploaded more than 24 hours ago (with its date), and names the products the list does not cover.
+- AC4: A price that is not a clearly written number (`40,50`, `40 45`, `40/kg`), a negative price, or one code with two different prices is named by line and nothing is saved. Rows with no price, unknown codes and switched-off SKUs are left out and counted. A price whose unit differs from the indent line's is not used.

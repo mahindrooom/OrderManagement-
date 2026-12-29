@@ -49,6 +49,7 @@ export default function UploadModal({ onClose, myCities }) {
         <input
           type="file"
           accept=".csv,.json,text/csv,application/json"
+          onClick={(e) => (e.target.value = '')} // so the same file, once fixed, can be chosen again
           onChange={(e) => {
             const f = e.target.files?.[0];
             setFile(f);
@@ -85,6 +86,7 @@ export default function UploadModal({ onClose, myCities }) {
               <Badge tone="green">{preview.rows.length} lines to publish</Badge>
               {preview.skipped_zero > 0 && <Badge>{preview.skipped_zero} zero-quantity rows skipped</Badge>}
               {preview.skipped_inactive > 0 && <Badge>{preview.skipped_inactive} switched-off SKUs left out</Badge>}
+              {preview.from_prices > 0 && <Badge tone="green">{preview.from_prices} target{preview.from_prices > 1 ? 's' : ''} from Daily prices</Badge>}
               {cutoffs.map(([t, n]) => (
                 <Badge key={t} tone="blue">
                   {n} line{n > 1 ? 's' : ''} close at {t}

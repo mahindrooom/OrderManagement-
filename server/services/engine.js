@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { allocate, compositeRating, DEFAULT_WEIGHTS, round2, round3 } from '../domain/allocation.js';
 import { istDate, nextIstTime, parseHHMM, fmtIst } from '../domain/time.js';
 import { resolveTiming, cityGap, cleanCities, findCity } from '../domain/timing.js';
-import { groupKey } from '../domain/indentParse.js';
+import { groupKey, validatePriceRows } from '../domain/indentParse.js';
 
 export class AppError extends Error {
   constructor(status, message, data) {
@@ -135,6 +135,28 @@ export class Engine {
   }
   vendor(id) {
     return this.store.get('vendors', id);
+  }
+  /** FR-52: the city's current daily price list ({ city, uploaded_at, uploaded_by, rows }) or null. */
+  cityPrices(city) {
+    return this.store.get('meta', `prices:${String(city || '').toLowerCase()}`) || null;
+  }
+  setPrices(actor, { city, rows }) {
+    return this.mutate(async () => {
+      const name = this.priceCity(actor, city);
+      const v = validatePriceRows(Array.isArray(rows) ? rows : [], this.skuMap());
+      if (v.errors.length) throw bad(`Nothing saved. Fix these rows: ${v.errors.slice(0, 5).join('; ')}`);
+      if (!v.rows.length) throw bad('The list has no prices to save');
+      await this.store.put('meta', { id: `prices:${name.toLowerCase()}`, city: name, uploaded_at: this.iso(), uploaded_by: actor.email, rows: v.rows });
+      await this.audit(actor, 'PRICES_UPDATED', { title: `Daily prices for ${name}: ${v.rows.length} product(s)`, city: name });
+      return { saved: v.rows.length };
+    });
+  }
+  /** FR-52 AC2: the city's name as set up, if this user works in it. */
+  priceCity(actor, city) {
+    const name = findCity(this.settings(), city)?.name;
+    if (!name) throw bad('Choose a city');
+    if (!this.canManageCity(actor, name)) throw forbidden(`You do not work in ${name}.`);
+    return name;
   }
   skuMap() {
     return new Map(this.store.all('skus').map((s) => [s.sku_code, s]));

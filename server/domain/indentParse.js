@@ -45,15 +45,18 @@ export function readIndentFile(buffer, filename = '') {
 /**
  * @param rawRows rows from readIndentFile (or JSON body)
  * @param skuMaster Map sku_code -> sku
+ * @param priceOf (code, name, unit) -> the city's daily price or undefined (FR-52)
  */
-export function validateIndentRows(rawRows, skuMaster) {
+export function validateIndentRows(rawRows, skuMaster, priceOf = () => undefined) {
   const errors = [];
   const warnings = [];
   const bySku = new Map();
   let skippedZero = 0;
+  let fromPrices = 0;
+  const unpriced = []; // FR-52 AC3: no target in the file and no daily price
   const inactive = []; // FR-06 (D-015): SKUs switched off in the master (e.g. non-F&V) are not indent lines
   // Merged rows sent back from a preview carry their codes in `components`: validate per code again.
-  const flat = rawRows.flatMap((r) => (Array.isArray(r?.components) ? r.components.map((c) => ({ ...r, components: undefined, sku_code: c.sku_code, required_qty: c.required_qty, target_rate: c.target_rate ?? r.target_rate })) : [r]));
+  const flat = rawRows.flatMap((r) => (Array.isArray(r?.components) ? r.components.map((c) => ({ ...r, components: undefined, previewed: true, sku_code: c.sku_code, required_qty: c.required_qty, target_rate: c.target_rate ?? r.target_rate })) : [r]));
 
   flat.forEach((raw, i) => {
     const line = i + 2; // header is line 1
@@ -84,19 +87,26 @@ export function validateIndentRows(rawRows, skuMaster) {
       errors.push(`Line ${line} (${code}): target_rate "${r.target_rate}" is not a valid number`);
       return;
     }
-    if (rate === null && master?.benchmark_rate > 0) rate = master.benchmark_rate;
-
     if (bySku.has(code)) {
       const prev = bySku.get(code);
       prev.required_qty = round3(prev.required_qty + qty);
       warnings.push(`Line ${line} (${code}): duplicate SKU, quantities merged (${prev.required_qty})`);
       return;
     }
+    const name = r.item_name || master?.item_name || code;
+    const unit = r.unit || master?.unit || 'kg';
+    if (rate === null) {
+      // FR-52 AC1 (D-024): indent file, then the city's daily price, then the benchmark rate
+      const price = raw.previewed ? undefined : priceOf(code, name, unit); // published as previewed, even if the list changed since
+      if (price === undefined) unpriced.push(name);
+      else fromPrices++;
+      rate = price ?? (master?.benchmark_rate > 0 ? master.benchmark_rate : null);
+    }
     bySku.set(code, {
       sku_code: code,
-      item_name: r.item_name || master?.item_name || code,
+      item_name: name,
       category: master?.category || r.category || 'Uncategorised',
-      unit: r.unit || master?.unit || 'kg',
+      unit,
       mandi_spec: master?.mandi_spec || '',
       required_qty: round3(qty),
       target_rate: rate === null ? null : round2(rate),
@@ -129,5 +139,62 @@ export function validateIndentRows(rawRows, skuMaster) {
   const merged = rows.filter((r) => r.components.length > 1).length;
   if (merged) warnings.push(`${merged} line(s) merge SKU codes with the same name and unit (suppliers see one line each).`);
   if (noTarget) warnings.push(`${noTarget} line(s) have no target rate — suppliers quote without a target.`);
-  return { rows, errors, warnings, unmatched, skipped_zero: skippedZero, skipped_inactive: inactive.length };
+  return { rows, errors, warnings, unmatched, skipped_zero: skippedZero, skipped_inactive: inactive.length, from_prices: fromPrices, unpriced: [...new Set(unpriced)] };
+}
+
+// ₹40, Rs. 40, 1,040.50, 1,00,000. Anything else (40,50 or 40 45) is refused, never guessed.
+const PRICE = /^(?:₹|rs\.?)?\s*(\d+|\d{1,3}(?:,\d{2,3})*,\d{3})(\.\d+)?$/i;
+const names = (list) => `${list.slice(0, 8).join(', ')}${list.length > 8 ? ', …' : ''}`;
+
+/** FR-52: a daily price list. Rows without a price, unknown codes and switched-off SKUs are left out; `errors` block the save. */
+export function validatePriceRows(rawRows, skuMaster) {
+  const errors = [];
+  const warnings = [];
+  const byCode = new Map();
+  const [unknown, off, otherUnit] = [[], [], []];
+  let blank = 0;
+  rawRows.forEach((raw, i) => {
+    const r = normaliseKeys(raw || {});
+    const code = String(r.sku_code || '').trim().toUpperCase();
+    const text = String(r.target_rate ?? '').trim();
+    const m = PRICE.exec(text);
+    const price = m ? round2(Number(m[1].replaceAll(',', '') + (m[2] || ''))) : NaN;
+    if (text === '' || price === 0) return void blank++;
+    const label = `Line ${i + 2}${code ? ` (${code})` : ''}`; // header is line 1
+    if (!code) return void errors.push(`${label}: missing sku_code`);
+    if (!Number.isFinite(price)) return void errors.push(`${label}: price "${r.target_rate}" is not a valid number`);
+    const master = skuMaster.get(code);
+    if (!master) return void unknown.push(code);
+    if (master.active === false) return void off.push(master.item_name);
+    const row = { sku_code: code, item_name: master.item_name, unit: String(r.unit || master.unit), price };
+    const prev = byCode.get(code);
+    if (prev && prev.price !== row.price) return void errors.push(`${label}: this code already has the price ${prev.price}`);
+    if (!prev && groupKey('', row.unit) !== groupKey('', master.unit)) otherUnit.push(`${row.item_name} (${row.unit}, SKU master ${master.unit})`);
+    byCode.set(code, row);
+  });
+  if (blank) warnings.push(`${blank} row(s) without a price left out.`);
+  if (unknown.length) warnings.push(`${unknown.length} code(s) not in the SKU master left out: ${names(unknown)}.`);
+  if (off.length) warnings.push(`${off.length} switched-off SKU(s) left out: ${names(off)}.`);
+  if (otherUnit.length) warnings.push(`${otherUnit.length} price(s) whose unit differs from the SKU master, used only for indent lines in that unit: ${names(otherUnit)}.`);
+  return { rows: [...byCode.values()], errors, warnings };
+}
+
+/** FR-52 AC1/AC4: price by SKU code, else by the same name + unit; never for a line in another unit. */
+export function priceLookup(rows) {
+  const byCode = new Map(rows.map((r) => [r.sku_code, r]));
+  const byGroup = new Map(rows.map((r) => [groupKey(r.item_name, r.unit), r]));
+  return (code, name, unit) => {
+    const r = byCode.get(code);
+    return (r && groupKey('', r.unit) === groupKey('', unit) ? r : byGroup.get(groupKey(name, unit)))?.price;
+  };
+}
+
+/** FR-52 AC3: what to tell Sourcing about the price list behind this preview (`out` = validateIndentRows). */
+export function priceWarnings(out, city, list, now, fmt) {
+  if (!out.unpriced.length && !out.from_prices) return []; // every target is in the file
+  if (!list) return [`No daily price list for ${city}: upload it under Daily prices. Without it, ${out.unpriced.length} product(s) use the SKU master's rate or have no target.`];
+  const w = [];
+  if (now - Date.parse(list.uploaded_at) > 24 * 3600 * 1000) w.push(`The ${city} price list is not from today (uploaded ${fmt(Date.parse(list.uploaded_at))}). Upload today's list under Daily prices, then choose this file again.`);
+  if (out.unpriced.length) w.push(`${out.unpriced.length} product(s) are not in the ${city} price list: ${names(out.unpriced)}. They use the SKU master's rate or have no target.`);
+  return w;
 }

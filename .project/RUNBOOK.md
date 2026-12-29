@@ -19,6 +19,9 @@ Times are IST. Button names are in **bold**, exactly as on screen.
 
 ## 2. Every night
 
+**During the day**
+1. **Daily prices** > **Upload price list**: choose the day's file, check the preview, **Save**. These become tonight's target prices. The indent preview warns if the list is missing or not from today.
+
 **Before 00:30**
 1. Open the app. The top of the page must say **Live**, not "Reconnecting…".
 2. Tap **Send a test alert to this phone**. No alert: see section 6.
