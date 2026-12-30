@@ -5,7 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import { AppError } from '../services/engine.js';
 import { readIndentFile, validateIndentRows, validatePriceRows, priceLookup, priceWarnings, normaliseKeys, groupKey } from '../domain/indentParse.js';
-import { fmtIst } from '../domain/time.js';
+import { fmtIst, istDateTime } from '../domain/time.js';
 import { cityGap, findCity } from '../domain/timing.js';
 import { staffBoard, vendorBoard, vendorHistory, vendorDirectory, indentHistory, publicSettings, summarise, indentKpis } from '../services/views.js';
 import { publicUser, resolveRole } from '../services/auth.js';
@@ -188,6 +188,10 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
     return { indent, summary: summarise(engine, indent), kpis: indentKpis(engine, indent) };
   }));
   r.get('/staff/indents/:id/po.csv', staff, wrap((req, res) => sendCsv(res, poCsv(engine, req.params.id, req.user), `PO-${req.params.id}`)));
+  r.get('/staff/indents/:id/wms-po.csv', staff, wrap((req, res) => { // FR-53
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.send(wmsPoCsv(engine, req.params.id, req.user));
+  }));
   r.get('/staff/indents/:id/summary.csv', staff, wrap((req, res) => sendCsv(res, summaryCsv(engine, req.params.id, req.user), `SKU-summary-${req.params.id}`)));
 
   r.get('/staff/audit', staff, wrap(async (req) => ({
@@ -211,8 +215,8 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
   r.get('/staff/applications', staff, wrap((req) => ({ applications: store.all('applications').filter((a) => engine.canManageVendorCity(req.user, a.cities)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ google_sub, ...a }) => a) })));
   r.post('/staff/applications/:id/review', staff, wrap((req) => engine.reviewApplication(req.user, req.params.id, req.body || {})));
   r.post('/staff/vendors/import', staff, upload.single('file'), wrap((req) => engine.importVendors(req.user, readUpload(req).map((row) => {
-    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase(), v]));
-    return { name: l.name, email: l.email, phone: l.phone, cities: l.cities, sku_codes: l.sku_codes };
+    const l = Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).replace(/^\uFEFF/, '').trim().toLowerCase().replace(/\s+/g, '_'), v]));
+    return { name: l.name, email: l.email, phone: l.phone, cities: l.cities, sku_codes: l.sku_codes, vendor_code: l.vendor_code };
   }))));
   r.put('/staff/vendors/:id/ratings', admin, wrap(async (req) => ({ ratings: await engine.setRatings(req.user, req.params.id, req.body || {}) })));
 
@@ -254,10 +258,13 @@ export function buildRouter({ engine, auth, notifier, store, cfg, emailLogin }) 
 }
 
 // ---------------------------------------------------------------- CSV exports (FR-23)
-const cell = (v) => {
-  let s = v === null || v === undefined ? '' : String(v);
+const safe = (v) => {
+  const s = v === null || v === undefined ? '' : String(v);
   // Block spreadsheet formula injection, but leave phone numbers like +91… alone.
-  if (typeof v !== 'number' && (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?[\d\s().]+$/.test(s)))) s = `'${s}`;
+  return typeof v !== 'number' && (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?[\d\s().]+$/.test(s))) ? `'${s}` : s;
+};
+const cell = (v) => {
+  const s = safe(v);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const toCsv = (rows) => '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
@@ -288,6 +295,29 @@ function poCsv(engine, id, user) {
     }
   }
   return rows;
+}
+
+/** FR-53 (D-025): the layout of Pluckk's own po_master_dump: no byte-order mark, text quoted, empty cells bare. */
+function wmsPoCsv(engine, id, user) {
+  const indent = loadIndent(engine, id, user);
+  const byKey = new Map(); // supplier + SKU + rate -> row: a Round 2 award at the same rate adds to the first
+  for (const item of indent.items) {
+    const split = splitAwards(item.components || [item], item.awards);
+    const due = item.arrival_cutoff_at ? istDateTime(Date.parse(item.arrival_cutoff_at)) : '';
+    for (const a of item.awards) {
+      const v = engine.vendor(a.vendor_id);
+      for (const part of split.get(a.id)) {
+        const key = `${a.vendor_id}|${part.sku_code}|${a.rate}`;
+        const row = byKey.get(key);
+        if (row) row[6] = round3(row[6] + part.qty);
+        else byKey.set(key, [v?.name || a.vendor_name, v?.vendor_code, due, part.sku_code, item.item_name, a.rate, part.qty, item.unit, '', '']);
+      }
+    }
+  }
+  const supplier = (key) => key.split('|')[0];
+  const rows = [...byKey].sort(([k, x], [l, y]) => x[0].localeCompare(y[0]) || supplier(k).localeCompare(supplier(l))).map(([, row]) => row); // one supplier's rows together
+  rows.unshift(['Vendor_Name', 'Vendor_Code', 'Expected_Date', 'Sku', 'Item', 'Expected_Price', 'Expected_Quantity', 'Buy_UOM', 'Reason', 'Delivery_Fee']);
+  return rows.map((r) => r.map((v) => (typeof v === 'number' || !v ? v ?? '' : `"${safe(v).replace(/"/g, '""')}"`)).join(',')).join('\n');
 }
 
 function summaryCsv(engine, id, user) {

@@ -14,7 +14,7 @@
 ### DS-002 Award split back to SKU codes
 - Implements: FR-28
 - Decisions: D-002
-- `splitAwards(components, awards)` (allocation.js): smallest required first, ties in file order, awards in award order, on net (after releases) qty. Used by the staff board and the PO CSV.
+- `splitAwards(components, awards)` (allocation.js): smallest required first, ties in file order, awards in award order, on net (after releases) qty. Used by the staff board, the PO file (FR-53, D-025: GET /api/staff/indents/:id/wms-po.csv) and Order details (`po.csv`).
 
 ### DS-003 CSV imports (products, suppliers)
 - Implements: FR-25, FR-29, FR-51, FR-52

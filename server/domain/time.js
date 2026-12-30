@@ -25,6 +25,11 @@ export function istDate(ms = Date.now()) {
   return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** "YYYY-MM-DD HH:MM:SS" in IST (FR-53). */
+export function istDateTime(ms) {
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' ');
+}
+
 export function fmtIst(ms) {
   return new Date(ms).toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',

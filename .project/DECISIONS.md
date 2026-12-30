@@ -156,3 +156,9 @@
 - Decision: one current list per city (`meta/prices:<city>`), replaced whole by each upload; that city's Sourcing person or an Admin uploads it. Target rate of an indent line, first that exists: the indent file, the city's list, the SKU master's benchmark rate. A price is used only for a line with the same unit.
 - A list uploaded more than 24 hours ago is still used, with a warning in the indent preview (our reading; the owner can ask to ignore old lists). A live indent keeps the targets it was published with.
 - Affects: FR-52, FR-51 AC3, T-039, DS-003
+
+## D-025 PO file in the format Pluckk already uses - 2026-12-30 - Accepted
+- Context: owner sent the file their POs go out in today (`po_master_dump`, 10 columns) and asked for the same columns.
+- Decision (owner): Expected_Price = the rate the supplier was awarded; Expected_Quantity = awarded, less what they gave back; Buy_UOM = the product's own unit; Reason and Delivery_Fee empty.
+- Our reading, told to the owner and not objected to: Expected_Date = delivery day at the line's arrive-by time (IST); Vendor_Code is typed on the supplier or imported by CSV; one file per city; the previous PO file stays as "Order details" (phone, hub, amounts).
+- Affects: FR-53, FR-23, FR-29, BR-11

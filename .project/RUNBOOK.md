@@ -53,8 +53,8 @@ Times are IST. Button names are in **bold**, exactly as on screen.
 4. Finished buying: **Close Round 2 for good**. It cannot be opened again for this indent. **Stop Round 2** is the version you can undo.
 
 **After Round 2**
-1. **Live indent** > **PO (per supplier)**, and send the file to the hub: how and to whom ____.
-2. If a supplier reports a shortfall later, the quantity changes. Download the PO again and resend it.
+1. **Live indent** > **PO file**, and send it the way POs go out today: how and to whom ____. If the page names suppliers without a vendor code, add it under **Suppliers** > **Edit** first. **Order details** has phone numbers, hub and amounts.
+2. If a supplier reports a shortfall later, the quantity changes. Download the PO file again and resend it.
 3. Do not upload the next indent while deliveries are still being sorted out. It archives this one, and suppliers can then no longer report a shortfall on it.
 
 ## 3. The app is down

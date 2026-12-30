@@ -110,8 +110,11 @@ function Header({ board, onUpload, goR2 }) {
             </Button>
           </>
         )}
-        <Button variant="secondary" busy={busy === 'po'} onClick={() => run('po', () => download(`/staff/indents/${indent.id}/po.csv`, `PO-${indent.number}.csv`))}>
-          <Download className="size-4" /> PO (per supplier)
+        <Button variant="secondary" busy={busy === 'po'} onClick={() => run('po', () => download(`/staff/indents/${indent.id}/wms-po.csv`, `PO-${indent.number}.csv`))}>
+          <Download className="size-4" /> PO file
+        </Button>
+        <Button variant="secondary" busy={busy === 'od'} onClick={() => run('od', () => download(`/staff/indents/${indent.id}/po.csv`, `Orders-${indent.number}.csv`))}>
+          <Download className="size-4" /> Order details
         </Button>
         <Button variant="secondary" busy={busy === 'sum'} onClick={() => run('sum', () => download(`/staff/indents/${indent.id}/summary.csv`, `SKU-summary-${indent.number}.csv`))}>
           <Download className="size-4" /> SKU summary
@@ -125,6 +128,7 @@ function Header({ board, onUpload, goR2 }) {
           </Button>
         )}
       </div>
+      {board.no_vendor_code?.length > 0 && <p className="mt-3 text-sm text-amber-800">No vendor code in the PO file for: {board.no_vendor_code.join(', ')}. Add it under Suppliers, Edit.</p>}
       {reopen && <ReopenModal onClose={() => setReopen(false)} closeTime={board.settings.close_time_ist} indentId={indent.id} />}
       {cancel && <CancelModal onClose={() => setCancel(false)} indent={indent} />}
     </Card>

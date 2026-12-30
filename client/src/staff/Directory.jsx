@@ -132,7 +132,7 @@ export function Vendors({ isAdmin }) {
             <Search className="pointer-events-none absolute top-3 left-3 size-5 text-slate-400" />
             <input className={inputCls + ' pl-10'} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <CsvImport label="Import CSV" path="/staff/vendors/import" hint="Columns: name, email, phone, cities, sku_codes (separate several with ;). Existing emails are updated." onDone={reload} />
+          <CsvImport label="Import CSV" path="/staff/vendors/import" hint="Columns: name, email, phone, cities, sku_codes (separate several with ;), vendor_code. Existing emails are updated." onDone={reload} />
           <Button onClick={() => setModal({ type: 'new' })}>
             <UserPlus className="size-4" /> Onboard
           </Button>
@@ -145,7 +145,9 @@ export function Vendors({ isAdmin }) {
               <div className="min-w-0">
                 <div className="truncate font-bold">{v.name}</div>
                 <div className="truncate text-xs text-slate-500">{v.email}</div>
-                <div className="text-xs text-slate-500">{v.phone || 'no phone'}</div>
+                <div className="text-xs text-slate-500">
+                  {v.phone || 'no phone'} · {v.vendor_code ? `code ${v.vendor_code}` : 'no vendor code'}
+                </div>
               </div>
               <div className="text-right">
                 <div className="inline-flex items-center gap-1 font-bold">
@@ -216,7 +218,7 @@ export function Vendors({ isAdmin }) {
 
 function VendorForm({ v, cities = [], onClose, onDone }) {
   const [busy, run] = useAction();
-  const [f, setF] = useState({ name: v?.name || '', email: v?.email || '', phone: v?.phone || '', active: v?.active !== false, cities: v?.cities || (cities.length === 1 ? cities : []) });
+  const [f, setF] = useState({ name: v?.name || '', email: v?.email || '', phone: v?.phone || '', vendor_code: v?.vendor_code || '', active: v?.active !== false, cities: v?.cities || (cities.length === 1 ? cities : []) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   return (
     <Modal title={v ? `Edit ${v.name}` : 'Onboard supplier'} onClose={onClose}>
@@ -224,7 +226,7 @@ function VendorForm({ v, cities = [], onClose, onDone }) {
         className="space-y-3"
         onSubmit={async (e) => {
           e.preventDefault();
-          const r = await run('s', () => (v ? api(`/staff/vendors/${v.id}`, { method: 'PATCH', body: { name: f.name, phone: f.phone, active: f.active, cities: f.cities } }) : api('/staff/vendors', { method: 'POST', body: f })), v ? 'Saved' : 'Supplier onboarded — they can now log in with this email');
+          const r = await run('s', () => (v ? api(`/staff/vendors/${v.id}`, { method: 'PATCH', body: { name: f.name, phone: f.phone, vendor_code: f.vendor_code, active: f.active, cities: f.cities } }) : api('/staff/vendors', { method: 'POST', body: f })), v ? 'Saved' : 'Supplier onboarded — they can now log in with this email');
           if (r) {
             onDone();
             onClose();
@@ -239,6 +241,9 @@ function VendorForm({ v, cities = [], onClose, onDone }) {
         </Field>
         <Field label="Phone (WhatsApp)">
           <input className={inputCls} type="tel" value={f.phone} onChange={set('phone')} placeholder="+91…" />
+        </Field>
+        <Field label="Vendor code" hint="From the WMS, for example 1270YX. It goes into the PO file.">
+          <input className={inputCls} maxLength={30} value={f.vendor_code} onChange={set('vendor_code')} />
         </Field>
         {!v && cities.length === 1 && <p className="text-sm text-slate-600">City: <b>{cities[0]}</b></p>}
         {(cities.length > 1 || (v && !v.cities?.length && cities.length > 0)) && (

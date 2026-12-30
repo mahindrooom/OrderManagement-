@@ -132,7 +132,7 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - Sourcing uploads a CSV (name, email, phone, cities, sku_codes) to onboard or update suppliers and their catalogues in one go.
 - AC1: New emails create suppliers; existing emails update phone, cities and catalogue.
 - AC2: A file with any invalid row (bad email, unknown SKU code, unknown city, staff email, duplicate email) changes nothing and lists every bad row.
-- Note: an empty cities or sku_codes cell leaves the supplier's existing value unchanged (the CSV cannot clear them).
+- Note: an empty cities, sku_codes or vendor_code cell leaves the supplier's existing value unchanged (the CSV cannot clear them).
 
 ### FR-30 Login-code rate limit (Traces: BR-01, FR-03)
 - Login-code requests and verifications are limited per client IP address, in addition to the per-email throttle.
@@ -276,3 +276,9 @@ IDs continue the PRD's FR-01..FR-24 numbering.
 - AC2: Sourcing uploads and sees only their own city's list (403 for another city); Admin any city. One city's prices are never used in another.
 - AC3: The indent preview warns when the city has no list, when the list was uploaded more than 24 hours ago (with its date), and names the products the list does not cover.
 - AC4: A price that is not a clearly written number (`40,50`, `40 45`, `40/kg`), a negative price, or one code with two different prices is named by line and nothing is saved. Rows with no price, unknown codes and switched-off SKUs are left out and counted. A price whose unit differs from the indent line's is not used.
+
+### FR-53 PO file in Pluckk's format (Traces: FR-23, BR-11; owner request 2026-12-30; D-025)
+- "PO file" on Live indent and in Indent history downloads the city's orders as CSV with the columns Vendor_Name, Vendor_Code, Expected_Date, Sku, Item, Expected_Price, Expected_Quantity, Buy_UOM, Reason, Delivery_Fee.
+- AC1: One row per supplier, SKU code and rate (the same rate at cut-off and in Round 2 is one row), grouped by supplier: awarded rate, awarded quantity less what was given back (nothing left: no row; merged lines split as in FR-28), the line's unit, Expected_Date as `YYYY-MM-DD HH:MM:SS` IST (delivery day, arrive-by time), Reason and Delivery_Fee empty. Same layout as Pluckk's file: no byte-order mark, text in quotes.
+- AC2: A supplier has a vendor code: set when onboarding or editing, or by the supplier CSV (`vendor_code`). Live indent names the suppliers with an order but no code; their Vendor_Code cell is empty.
+- AC3: The previous file (phone, hub, amounts, award source) stays available as "Order details" on Live indent and "Details" in Indent history. Both files are refused for another city (403).

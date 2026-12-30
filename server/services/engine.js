@@ -509,6 +509,7 @@ export class Engine {
         name: name.slice(0, 100),
         email,
         phone: String(body.phone || '').trim().slice(0, 20),
+        vendor_code: String(body.vendor_code || '').trim().slice(0, 30), // FR-53
         cities: city,
         supplied_skus: supplied,
         ratings: { quality: 3, price: 3, fill_rate: 3, delivery_time: 3 },
@@ -611,6 +612,7 @@ export class Engine {
       const next = { ...v };
       if (body.name !== undefined) next.name = String(body.name).trim().slice(0, 100) || v.name;
       if (body.phone !== undefined) next.phone = String(body.phone).trim().slice(0, 20);
+      if (body.vendor_code !== undefined) next.vendor_code = String(body.vendor_code).trim().slice(0, 30); // FR-53
       if (body.active !== undefined) next.active = Boolean(body.active);
       if (body.cities !== undefined) {
         next.cities = this._oneCity(body.cities);
@@ -853,7 +855,7 @@ export class Engine {
         else if (cityList.length > 1) errors.push(`Line ${line}: a supplier belongs to one city only (${cityList.join(', ')})`);
         else if (!this.canManageVendorCity(actor, cityList) || (existing && !this.canManageVendorCity(actor, existing.cities))) errors.push(`Line ${line}: ${email} is outside your city`);
         else if (!existing && !cityList.length && actor.role === 'SOURCING' && !this._ownCity(actor).length) errors.push(`Line ${line}: you have no city yet; ask Admin to set it`);
-        return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
+        return { existing, email, name: String(r.name || '').trim(), phone: String(r.phone || '').trim(), vendorCode: String(r.vendor_code || '').trim().slice(0, 30), codes, cityList, hasCities: cityList.length > 0, hasCodes: codes.length > 0 };
       });
       if (errors.length) throw bad(`Nothing imported. Fix these rows: ${errors.join('; ')}`);
       const at = this.iso();
@@ -863,6 +865,7 @@ export class Engine {
           ...v,
           name: (p.name || v.name).slice(0, 100),
           phone: p.phone ? p.phone.slice(0, 20) : v.phone || '',
+          vendor_code: p.vendorCode || v.vendor_code || '',
           cities: p.hasCities ? this._cleanVendorCities(p.cityList) : p.existing ? v.cities || [] : this._ownCity(actor),
           supplied_skus: p.hasCodes ? [...new Set(p.codes)] : v.supplied_skus,
         };

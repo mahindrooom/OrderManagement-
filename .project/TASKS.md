@@ -45,3 +45,4 @@
 | T-041 | Only an Admin gives Sourcing access (D-020) | FR-43, FR-01, FR-03 | claude | done |
 | T-042 | No indent for a city whose details are incomplete (D-021) | FR-45, FR-05 | claude | done |
 | T-043 | Supplier catalogue in two sections: My catalogue, Add products | FR-26, FR-07 | claude | done |
+| T-044 | PO file in Pluckk's own format, with vendor codes (D-025) | FR-53, FR-23, FR-29 | claude | review |

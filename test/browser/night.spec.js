@@ -80,11 +80,21 @@ test('FR-05 FR-08 FR-09 FR-11 FR-14 FR-17: full night in the browser, staff on d
   await test.step('Per-supplier PO (po.csv) lists every order, Round 2 included', async () => {
     await staff.getByRole('button', { name: 'Live indent' }).click();
     await expect(staff.getByRole('button', { name: 'Re-open bidding' }), 'FR-12 Sourcing can re-open its own city').toBeVisible();
-    const [dl] = await Promise.all([staff.waitForEvent('download'), staff.getByRole('button', { name: 'PO (per supplier)' }).click()]);
+    const [dl] = await Promise.all([staff.waitForEvent('download'), staff.getByRole('button', { name: 'Order details' }).click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8');
     expect(csv).toMatch(/Vendor V1,.*PLK-VEG-POT-01,.*,kg,50,27,1350/);
     expect(csv).toMatch(/Vendor V3,.*PLK-VEG-POT-01,.*,kg,80,28,2240/);
     expect(csv).toMatch(/Vendor V2,.*PLK-VEG-POT-01,.*,kg,20,29,580,.*Round 2/);
+
+    await expect(staff.getByText(/No vendor code in the PO file for: .*Vendor V1/), 'FR-53 AC2').toBeVisible();
+    await staff.getByRole('button', { name: 'Suppliers', exact: true }).click();
+    await card(staff, 'v1@supplier.test', staff.getByRole('button', { name: 'Edit' })).getByRole('button', { name: 'Edit' }).click();
+    await staff.getByLabel(/Vendor code/).fill('1270YX');
+    await staff.getByRole('button', { name: 'Save' }).click();
+    await expect(staff.getByText(/code 1270YX/)).toBeVisible();
+    await staff.getByRole('button', { name: 'Live indent' }).click();
+    const [po] = await Promise.all([staff.waitForEvent('download'), staff.getByRole('button', { name: 'PO file' }).click()]);
+    expect(fs.readFileSync(await po.path(), 'utf8'), 'FR-53 AC1 with the code just added').toMatch(/^"Vendor_Name",.*\n"Vendor V1","1270YX","2026-12-01 08:30:00","PLK-VEG-POT-01",.*,27,50,"kg",,$/m);
   });
 });
 

@@ -52,8 +52,11 @@ export function IndentHistory() {
                 <td className="tnum text-right">{pct(i.kpis.shortfall_recovery_pct)}</td>
                 <td className="tnum text-right">{pct(i.kpis.vendor_participation_pct)}</td>
                 <td className="pr-2 text-right whitespace-nowrap">
-                  <Button size="sm" variant="ghost" busy={busy === i.id} onClick={() => run(i.id, () => download(`/staff/indents/${i.id}/po.csv`, `PO-${i.number}.csv`))}>
+                  <Button size="sm" variant="ghost" busy={busy === i.id} onClick={() => run(i.id, () => download(`/staff/indents/${i.id}/wms-po.csv`, `PO-${i.number}.csv`))}>
                     <Download className="size-4" /> PO
+                  </Button>
+                  <Button size="sm" variant="ghost" busy={busy === `d${i.id}`} onClick={() => run(`d${i.id}`, () => download(`/staff/indents/${i.id}/po.csv`, `Orders-${i.number}.csv`))}>
+                    <Download className="size-4" /> Details
                   </Button>
                 </td>
               </tr>

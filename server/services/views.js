@@ -100,6 +100,7 @@ export function staffBoard(engine, user, city) {
     indent: indentMeta(indent),
     items,
     vendor_contacts: [...contacts.values()],
+    no_vendor_code: [...new Set(indent.items.flatMap((i) => i.awards.filter((a) => a.qty - a.released_qty > 0 && !vendorsById.get(a.vendor_id)?.vendor_code).map((a) => vendorsById.get(a.vendor_id)?.name || a.vendor_name)))], // FR-53 AC2
     summary: summarise(engine, indent),
     kpis: indentKpis(engine, indent),
     settings: publicSettings(s, mine),
